@@ -6,75 +6,41 @@
 
 (Version 1.0.0)
 
+In 1991 Image Works and Mirrorsoft released [**Blade Warrior**](https://en.wikipedia.org/wiki/Blade_Warrior), a side-scrolling
+action game that was praised for it's beautiful silhouette-style graphics.
+While the Amiga-version featured moody colored backdrops, the PC-version only
+used a single blue-colored backdrop that used the EGA-pallette. In addition,
+the Amiga-version played some nice soundeffects while the PC-version used the
+PC-speaker. Other noticable differences where the lack of a lightning and
+thunder on the PC's side, and noticable slowdowns when the game scrolled large
+sprites such as portals and castles in the background. I truly loved the game
+as a kid and wrote [a review](https://steamcommunity.com/id/zwarteziel/recommended/1140260) and [a guide](https://steamcommunity.com/sharedfiles/filedetails/?id=2207920987) several years ago.
+
 Blade Warrior Enhanced enables you to play the MS-DOS verion of **Blade Warrior**,
-a side-scrolling action adventure from 1991 by Image Works / Mirrorsoft on modern
-Windows without installing DOSBox. You need your own copy of the original game, 
-that can nowadays be bought on GOG or Steam. 
-
+on a modern Windows-installation without the need to install DOSBox. You need your
+own copy of the original game, that can nowadays be bought on [GOG](https://www.gog.com/en/game/blade_warrior) or [Steam](https://store.steampowered.com/app/1140260/Blade_Warrior/). 
 The original `BLADE.EXE` runs unchanged inside a small PC emulation layer made
-for this one game. The layer (x86 CPU, DOS, BIOS, CGA, EGA, VGA, PC speaker and
-mouse) comes from SWOTL Enhanced. SDL3 handles the window, scaling, sound and
-gamepads.
+for this one game. SDL3 handles the window, scaling, sound and gamepads.
 
-## What works
+## What's enhanced
 
-- The whole start-up: the adapter menu (CGA, EGA, VGA), the Image Works
-  logo, the title screen, the main menu and the game itself. By default the
-  game starts in VGA without the adapter menu (`adapter=` in the ini: vga,
-  ega, cga or menu).
-- **VGA colours.** With VGA (the default) the title screen has the
-  softer VGA colours, as on a real VGA card. In the game itself EGA and VGA look
-  the same, as in the original.
-- **CRT shader.** The CRT shaders of DOSBox Staging 0.83. With
-  `monitor=auto` the picture looks like a VGA monitor (double scanned) when you
-  choose VGA, and like an EGA/CGA monitor (one line per scanline) otherwise.
-- **Steady speed.** Blade Warrior moves everything a fixed step per frame,
-  so on the slow PCs of 1991 the game slowed down whenever the screen was
-  busy. With Speed = Fast in its Options menu it shows one frame per refresh
-  of the monitor (Medium: every second refresh, Slow: every third).
-  Blade Warrior Enhanced gives the emulated monitor the refresh rate you set
-  in `frame_rate` (default 27; 25 is about the average speed of a 286 and
-  close to the Amiga version) and runs the emulated PC fast enough for every
-  frame. The game then runs at a steady 27 frames per second, without
-  slowdowns.
-  20 is about the average of a turbo XT; 70 the speed on a fast VGA PC.
-  `frame_rate=0` gives the original behaviour, with the speed set by
-  `cycles`, as in DOSBox. While the game waits for the next frame, the
-  emulator sleeps, so it uses little of your PC.
-- **Lightning, as in the Amiga version.** While you walk outside, one of the
-  sky colours flashes white in short bursts, as on the Amiga (measured from a
-  recording: flashes of 40 - 70 ms in bursts of 2 to 4). The pause between
-  bursts is set with `lightning_pause` (default 6-20 seconds). As on the
-  Amiga, the storm grows when Murk comes near: Blade Warrior Enhanced reads
-  where the knight and Murk are on the paths of the world and counts the
-  steps between them (`lightning_murk`). `lightning=off` switches it off.
-- **Colours per area, as in the Amiga version.** With VGA, the night sky gets the colours of the Amiga version: grey-blue,
-  sepia, grey-green or red, chosen by the path of the world you walk on
-  (`area_palettes`, one per path). Going through a gate onto another path
-  blends into the new colours in half a second. EGA and CGA keep their own
-  colours; `area_colours=off` keeps the original blues in VGA too.
-- **Start-up at the old speed.** The adapter menu, the Image Works logo and
-  the title screen run at the speed of an old PC (`intro_cycles`, default
-  1200, as in DOSBox) with a normal 70 Hz monitor, until the main menu
-  appears. Esc (or Start on the gamepad) switches to full speed.
-- **Mouse.** The Windows mouse moves the game's own pointer in the menus, the
-  map, the laboratory and when trading. No capturing needed.
-- **Gamepad.** See below.
-- **One click, one action.** The original acts on every frame in which the
-  mouse button is down, so on a fast PC one click could change an option
-  several times. Now a click does one thing, however long you hold it
-  (`click_once=0` in the ini file gives the original behaviour).
-- **AdLib sound.** The sound effects were made for the PC speaker: a series
-  of tones, a new one every 55 ms. Blade Warrior Enhanced plays every tone on
-  an emulated AdLib card (Nuked-OPL3) with a softer FM instrument, each new
-  tone with its own attack and the previous one ringing out. `instrument=`
-  chooses the instrument: clarinet (default), flute, organ or marimba.
-  `sound=pcspeaker`
-  gives the original PC speaker; Ctrl+F4 switches while playing.
-  With AdLib there are also new effects after the Amiga version: a swish for
-  every sword swing (silent in DOS) and a struck-metal sound when you hit an
-  enemy or an enemy hits you, instead of the short tunes (`effects=off`
-  leaves them out), and thunder after the lightning (`thunder=`).
+_Graphics_
+- The backdrop-colors of all paths match those of the Amiga version
+- A lightning-effect is shown in the sky at intervals
+- Sprites like the mandrake have been re-colored to match the Amiga version
+- CRT-shaders from DOSBox Staging 0.83 add a correct look for VGA and EGA 
+
+_Sounds_
+- AdLib sounds have been added, in addition to the original PC-speaker sounds
+
+_Gameplay_
+- A journal has been added, listing the hints you find and quotes from wizards
+- The journal has a map that shows were you've been and which gates are open
+- The game maintains a steady scrolling speed, preventing original slowdowns
+- Lightning and thunder intensify as Murk draws near
+- You can now play the game with a modern controller
+
+All these changes can be turned on or off using the .ini file or with hotkeys.
 
 ## Installation
 
@@ -83,8 +49,8 @@ gamepads.
 2. Start `BladeWarrior-Enhanced.exe`.
 
 On first start the program writes `bladewar-enhanced.ini` next to the exe. All
-settings are in that file, each with a short explanation. Saved games
-(`*.gam`) are written to the game folder, as in the original.
+settings are in that file, each with a short explanation. 
+Saved games (`*.gam`) are written to the game folder, as in the original.
 
 ## Keys
 
