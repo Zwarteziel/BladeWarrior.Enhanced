@@ -13,8 +13,8 @@ used a single blue-colored backdrop that used the EGA-pallette. In addition,
 the Amiga-version played some nice soundeffects while the PC-version used the
 PC-speaker. Other noticable differences where the lack of a lightning and
 thunder on the PC's side, and noticable slowdowns when the game scrolled large
-sprites such as portals and castles in the background. I truly loved the game
-as a kid and wrote [a review](https://steamcommunity.com/id/zwarteziel/recommended/1140260) and [a guide](https://steamcommunity.com/sharedfiles/filedetails/?id=2207920987) several years ago.
+sprites such as portals and castles in the background. Despite these failings,
+I truly loved the game as a kid and wrote [a review](https://steamcommunity.com/id/zwarteziel/recommended/1140260) and [a guide](https://steamcommunity.com/sharedfiles/filedetails/?id=2207920987) several years ago.
 
 Blade Warrior Enhanced enables you to play the MS-DOS verion of **Blade Warrior**,
 on a modern Windows-installation without the need to install DOSBox. You need your
