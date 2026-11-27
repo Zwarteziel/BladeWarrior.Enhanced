@@ -42,6 +42,11 @@ _Gameplay_
 
 All these changes can be turned on or off using the .ini file or with hotkeys.
 
+##
+
+<img width="1280" height="960" alt="20261126224115_1" src="https://github.com/user-attachments/assets/bc04ce53-3efc-4265-9644-047a6da8625b" />
+
+
 ## Installation
 
 1. Copy `BladeWarrior-Enhanced.exe` into the folder that holds `BLADE.EXE`
