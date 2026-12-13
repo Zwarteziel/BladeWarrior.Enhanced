@@ -569,18 +569,24 @@ static void kbq_put(Machine *m, int scancode, int ext, int down);
 
 void machine_key(Machine *m, int scancode, int ext, int down) {
     int code = scancode | (ext ? 0x100 : 0);
-    for (int i = 0; i < 4; i++) {
-        if (!m->key_once[i] || m->key_once[i] != code) continue;
+    int once = 0;
+    for (int i = 0; i < 4; i++) if (m->key_once[i] && m->key_once[i] == code) once = 1;
+    if (!down && m->ko_held == code) {
+        m->ko_held = 0;
+        if (once) return;   /* the release is sent by service_events */
+        /* left the list while held: an ordinary release as well (harmless twice) */
+    } else if (once) {
         /* a key that acts once per press (Machine.key_once) */
-        if (down) {
+        if (!down) { /* pressed before it was a key-once key: an ordinary release */ }
+        else {
             if (m->ko_held == code) return;   /* still held: no repeat */
             m->ko_held = code;
             if (m->ko_state && m->ko_code == code) return;   /* the last press is not done yet */
             if (m->ko_state) kbq_put(m, m->ko_code & 0xFF, (m->ko_code & 0x100) != 0, 0);   /* another key-once key */
             m->ko_code = code; m->ko_state = 1;
             kbq_put(m, scancode, ext, 1);
-        } else if (m->ko_held == code) m->ko_held = 0;   /* the release is sent by service_events */
-        return;
+            return;
+        }
     }
     int modifier = scancode == 0x2A || scancode == 0x36 || scancode == 0x1D || scancode == 0x38 || scancode == 0x3A || scancode == 0x45 || scancode == 0x46;
     if (down && !modifier) { m->typ_code = code; m->typ_next_us = m->time_us + m->typ_delay_us; }
