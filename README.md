@@ -93,8 +93,9 @@ Added by Blade Warrior Enhanced:
 
 ## Default gamepad layout
 
-The four attacks are on the face buttons, laid out like the cursor keys they
-are made with.
+A works as Ctrl: hold it and push the left stick for the four attacks, as on
+the keyboard. Three of them are also on Y, X and B, laid out like the cursor
+keys they are made with.
 
 | Gamepad | Game |
 |---|---|
@@ -102,7 +103,7 @@ are made with.
 | Y | Overhead slash (Ctrl+Up) |
 | X | Low slash (Ctrl+Left) |
 | B | High thrust (Ctrl+Right); on the menus, map, inventory, laboratory and trade screen: Esc |
-| A | Low thrust (Ctrl+Down); on the menus, map, inventory, laboratory and trade screen: mouse click |
+| A | Ctrl: hold A and push the left stick for the attacks, as with Ctrl and the cursor keys (up overhead slash, left low slash, right high thrust, down low thrust); on the menus, map, inventory, laboratory and trade screen: mouse click |
 | RT | Shoot (Space) |
 | LT | Enter gate / tower (PgUp) |
 | RB | Enter (choose in menus) |
@@ -134,7 +135,10 @@ of the ini file.
   stick now moves the mouse pointer (the right stick still does too); in the
   world it stays the arrow keys. There A clicks too, and Enter and Ctrl act
   once per press (with `click_once=1`), as the mouse click does: an option
-  no longer flips on and off while the key or button is held.
+  no longer flips on and off while the key or button is held. A is now Ctrl:
+  hold it and push the left stick for the four attacks, as on the keyboard
+  (Y, X and B still give three of them on their own). An older ini keeps its
+  own setting; `a=CTRL` in `[gamepad]` gives the new one.
 
 - **1.2.3** - The music no longer stutters at start-up: the title theme now
   has an OPL3 of its own, played by the audio thread, so that the computer

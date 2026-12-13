@@ -75,12 +75,13 @@ static void defaults(Config *c) {
     c->pointer_speed = 1.0f;
     memset(c->pad, 0, sizeof c->pad);
     memset(c->pad_layer, 0, sizeof c->pad_layer);
-    /* the four attacks of the manual on the face buttons, arranged like the
-     * cursor keys they are made with: Y = up, X = left, B = right, A = down */
+    /* A is Ctrl: held with a direction of the left stick it gives the attacks
+     * as on the keyboard (Ctrl + Up, Left, Right, Down). Y, X and B also
+     * give three of them on their own, arranged like those cursor keys. */
+    strcpy(c->pad[PAD_SOUTH], "CTRL");
     strcpy(c->pad[PAD_NORTH], "CTRL+UP");      /* overhead slash */
     strcpy(c->pad[PAD_WEST], "CTRL+LEFT");     /* low slash */
     strcpy(c->pad[PAD_EAST], "CTRL+RIGHT");    /* high thrust */
-    strcpy(c->pad[PAD_SOUTH], "CTRL+DOWN");    /* low thrust */
     strcpy(c->pad[PAD_LB], "layer");
     strcpy(c->pad[PAD_RB], "ENTER");
     strcpy(c->pad_lt, "PGUP");                 /* enter gate / tower */
@@ -559,7 +560,8 @@ const GameInfo GAME = {
         "; The game's own Options menu can also switch the sound off.\n",
     .pad_help =
         "; The attacks of the manual: CTRL+UP overhead slash, CTRL+LEFT low slash,\n"
-        "; CTRL+RIGHT high thrust, CTRL+DOWN low thrust. B is Esc on the menus, the\n"
+        "; CTRL+RIGHT high thrust, CTRL+DOWN low thrust. A=CTRL: hold A and push the\n"
+        "; left stick for these, as on the keyboard. B is Esc on the menus, the\n"
         "; map and the inventory. On the menus, the map, the inventory, the\n"
         "; laboratory and the trade screen the left stick moves the pointer and A\n"
         "; clicks.\n",
