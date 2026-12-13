@@ -66,7 +66,8 @@ static void defaults(Config *c) {
     BC.area_of_path[6] = BC.area_of_path[14] = AREA_GREEN;
     BC.area_of_path[4] = BC.area_of_path[12] = AREA_MAUVE;
     BC.area_of_path[2] = BC.area_of_path[10] = AREA_BLUSH;
-    BC.instrument = ADL_CLARINET; BC.effects = 1; BC.thunder = 1; BC.music = 1;
+    BC.instrument = ADL_CLARINET; BC.effects = 1; BC.thunder = 1;
+    BC.music = 0;   /* off by default: the title theme is new, the original had no music */
     BC.click_once = 1;
 
     c->sound = 1;
@@ -170,7 +171,8 @@ static void ini_write(FILE *f, const Config *c) {
         "; near. on or off\n"
         "thunder=%s\n"
         "; Music at start-up and in the main menu: a title theme for the OPL3 (Sound\n"
-        "; Blaster Pro 2 / 16). Also in the game's Options menu. on or off\n"
+        "; Blaster Pro 2 / 16), written for Blade Warrior Enhanced: the original\n"
+        "; game had no music. Also in the game's Options menu. on or off\n"
         "music=%s\n"
         "; 1 = one mouse click, gamepad click or press of Enter does one thing,\n"
         ";     however long it is held. The original acts on every frame in which\n"

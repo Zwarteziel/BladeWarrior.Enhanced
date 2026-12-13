@@ -139,7 +139,9 @@ of the ini file.
   (Y is now the inventory, X Space and B the map; a button set to M, I or J
   works on the map and the inventory as those keys do). An older ini keeps its
   own buttons; `a=CTRL`, `x=SPACE`, `b=M` and `y=I` in `[gamepad]` give the
-  new ones.
+  new ones. The music is now off by default, as the original had none: turn
+  it on with `music=on` in the ini file or in the game's Options menu (an
+  older ini keeps its own setting).
 
 - **1.2.3** - The music no longer stutters at start-up: the title theme now
   has an OPL3 of its own, played by the audio thread, so that the computer
