@@ -48,7 +48,7 @@ int main(int argc, char **argv) {
     if (!m) return 1;
     m->map_log = 1;
     if (argc > 4) m->log_level = atoi(argv[4]);
-    if (m) { m->effects = 1; m->thunder = 1; }
+    if (m) { m->effects = 1; m->thunder = 1; m->music_on = getenv("BW_MUSIC") != NULL; }
     double total = atof(argv[2]);
     FILE *wav = NULL; long wav_frames = 0;
     if (getenv("SWOTL_WAV")) { wav = fopen(getenv("SWOTL_WAV"), "wb"); machine_set_audio_rate(m, 44100); fseek(wav, 44, SEEK_SET); }

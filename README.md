@@ -4,7 +4,7 @@
 
 # Blade Warrior Enhanced
 
-(Version 1.0.0)
+(Version 1.2.3)
 
 In 1991 Image Works and Mirrorsoft released [**Blade Warrior**](https://en.wikipedia.org/wiki/Blade_Warrior), a side-scrolling
 action game that was praised for it's beautiful silhouette-style graphics.
@@ -118,6 +118,31 @@ of the ini file.
 
 ## Changes
 
+- **1.2.3** - The music no longer stutters at start-up: the title theme now
+  has an OPL3 of its own, played by the audio thread, so that the computer
+  being busy (opening the game's files, the window appearing) cannot
+  interrupt it.
+- **1.2.2** - Smoother music at start-up: a larger sound cushion (150 ms)
+  while the music plays bridges the moments in which the computer is busy
+  opening the game's files, and the time of day (asked some 57,000 times a
+  second by the title screens) is worked out once a second.
+- **1.2.1** - The Options menu shows Mouse, Music, Sound and Exit: Speed and
+  Scroll are gone (the speed stays Fast, the scrolling Smooth). With frame
+  pacing the emulation now keeps up when the computer misses a monitor
+  refresh, so the music no longer stutters at start-up.
+- **1.2.0** - Frame pacing (`frame_pacing=on`): the frame rate is fitted to the
+  monitor, so that every frame stays on screen equally long and the
+  scrolling runs evenly (144 Hz: 28.8 fps, 60 or 120 Hz: 30 fps). The game
+  itself scrolls by redrawing the landscape 2 pixels further on a second
+  page each frame (EGA mode 0Dh, page flipping, no hardware panning).
+- **1.1.1** - The music starts reliably when you go back to the main menu with
+  Esc (it could fade out at once, when the world still showed for a moment).
+- **1.1.0** - Music: a title theme, "The Silhouette Lands", plays on the OPL3
+  (Sound Blaster Pro 2 / 16) at start-up and in the main menu, as a seamless
+  loop, and fades out when the game starts. The game's Options menu has a new
+  line, Music Enabled / Disabled, above Sound; the choice is kept in the ini
+  (`music=`). The music uses the OPL3's second bank, so the sound effects
+  keep their own channels. Composed with `tools/music` (score, OPL renderer).
 - **1.0.0** - First public release
 
 ## Building from source

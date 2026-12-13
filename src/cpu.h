@@ -50,6 +50,8 @@ struct CPU {
     uint64_t vram_writes;       /* bytes written to the VGA window */
     uint32_t watch_lin;         /* linear address to count executions of */
     uint64_t watch_hits;
+    uint32_t hook_lin[2];        /* call hook(hook_ctx, k) before executing these addresses */
+    void (*hook)(void *ctx, int k); void *hook_ctx;
     uint32_t watch2_lin;        /* a second address: the instruction count when last executed */
     uint64_t watch2_icount;
 };

@@ -205,7 +205,7 @@ static void adl_patch(Machine *m) {
             OPL3_WriteReg(&m->opl, (uint16_t)(base[r] + ch), p->mod[r]);
             OPL3_WriteReg(&m->opl, (uint16_t)(base[r] + ch + 3), p->car[r]);
         }
-        OPL3_WriteReg(&m->opl, (uint16_t)(0xC0 + ch), p->c0);
+        OPL3_WriteReg(&m->opl, (uint16_t)(0xC0 + ch), (uint8_t)(p->c0 | 0x30));   /* 0x30: both outputs in OPL3 mode */
         OPL3_WriteReg(&m->opl, (uint16_t)(0xB0 + ch), 0x00);
     }
     m->adl_on = 0; m->adl_ch = 0; m->adl_b0 = 0;
@@ -460,7 +460,7 @@ static void sfx_play(Machine *m, int id) {
             OPL3_WriteReg(&m->opl, (uint16_t)(opl_opbase[r] + opl_opoff[ch]), d->v[v].mod[r]);
             OPL3_WriteReg(&m->opl, (uint16_t)(opl_opbase[r] + opl_opoff[ch] + 3), d->v[v].car[r]);
         }
-        OPL3_WriteReg(&m->opl, (uint16_t)(0xC0 + ch), d->v[v].c0);
+        OPL3_WriteReg(&m->opl, (uint16_t)(0xC0 + ch), (uint8_t)(d->v[v].c0 | 0x30));
     }
     machine_logf(m, 3, "sfx %d\n", id);
     m->sfx_quiet[id] = 0;
@@ -534,6 +534,76 @@ void machine_set_thunder(Machine *m, int on) {
 void machine_set_effects(Machine *m, int on) {
     m->effects = on;
     if (!on) for (int id = 0; id < SFX_COUNT; id++) if (!SFX_IS_THUNDER(id) && m->sfx_active[id]) { opl_sync(m); sfx_off(m, id); }
+}
+
+/* ---- music: the title theme ----
+ * Plays at start-up and in the main menu. It is made by its own OPL3 in the
+ * audio thread (music.c); here is only decided whether it is wanted. */
+/* start or fade the music as the screen asks (called once per frame) */
+static void music_update(Machine *m) {
+    int want = m->music_on && (m->intro_phase == 1 || m->main_menu);
+    if (want != m->mus_want) { m->mus_want = want; machine_logf(m, 1, want ? "music starts\n" : "music fades\n"); }
+}
+void machine_set_music(Machine *m, int on) {
+    m->music_on = on;
+    music_update(m);
+}
+
+/* The main menu and the Options menu (01D1:5C6F and 5B18). A hook where the
+ * main menu is shown tells the music to play. The Options menu gets a sixth
+ * entry, "Music", above "Sound", and loses Speed and Scroll: its item table
+ * (Mouse, Music, Sound, Exit) is written to DS:2A54 (the
+ * text "Insufficient memory for smooth scrolling", which never shows with
+ * enough memory) with the Music line at DS:2A70, and a hook after the menu
+ * call turns the choice back into the game's own numbers. */
+static void music_line(Machine *m) {
+    uint8_t *d = m->mem + ((uint32_t)m->opt_ds << 4);
+    snprintf((char *)d + 0x2A70, 16, "%-7s%8s", "Music", m->music_on ? "Enabled" : "Disabled");
+}
+static void game_hook(void *ctx, int k) {
+    Machine *m = ctx;
+    CPU *c = &m->cpu;
+    if (k == 0) { m->main_menu = 1; m->menu_left_us = 0; return; }   /* the main menu is shown */
+    /* after the Options menu returned its choice in AX */
+    uint16_t ax = c->r[AX];
+    if (ax == 1) {                                      /* Music: toggle, show the menu again */
+        m->music_on = !m->music_on; m->music_changed = 1;
+        music_line(m);
+        music_update(m);
+        c->r[SP] += 0x0C;                               /* the add sp,0Ch the jump skips */
+        c->ip = (uint16_t)(c->ip - 0xC2);               /* 5BE6 -> 5B24: draw the menu again */
+    } else if (ax == 3) c->r[AX] = 4;                   /* Exit (Sound, 2, is the game's own 2) */
+}
+static void menu_patch(Machine *m) {
+    /* main menu: push ds / mov ax,2AE6 / push ax / push ds / mov ax,2AE0 / push ax / call 5794 */
+    static const uint8_t mm[] = {0x1E, 0xB8, 0xE6, 0x2A, 0x50, 0x1E, 0xB8, 0xE0, 0x2A, 0x50, 0xE8};
+    /* Options: push ds / mov ax,28E4 / push ax / push ds / mov ax,2A52 / push ax / push ds / mov ax,2A4A / push ax / call 5794 */
+    static const uint8_t op[] = {0x1E, 0xB8, 0xE4, 0x28, 0x50, 0x1E, 0xB8, 0x52, 0x2A, 0x50, 0x1E, 0xB8, 0x4A, 0x2A, 0x50, 0xE8};
+    uint32_t amm = 0, aop = 0;
+    for (uint32_t a = 0x500; a + sizeof op < 0xA0000 && (!amm || !aop); a++) {
+        if (m->mem[a] != 0x1E) continue;
+        if (!amm && !memcmp(m->mem + a, mm, sizeof mm)) amm = a;
+        if (!aop && !memcmp(m->mem + a, op, sizeof op)) aop = a;
+    }
+    if (!amm || !aop || !m->game_ds) return;
+    uint8_t *d = m->mem + ((uint32_t)m->game_ds << 4);
+    if (memcmp(d + 0x2A53, "Insufficient", 12) || memcmp(d + 0x29EE, "Sound", 5)) return;
+    m->opt_ds = m->game_ds;
+    /* the new item table: Mouse, Music, Sound, Exit, end. Speed and Scroll
+     * are left out: the frame rate is BWE's, and the scrolling stays smooth */
+    uint16_t items[5] = {0x29CE, 0x2A70, 0x29EE, 0x2A0E, 0};
+    for (int i = 0; i < 5; i++) {
+        d[0x2A54 + i * 4] = (uint8_t)items[i]; d[0x2A55 + i * 4] = (uint8_t)(items[i] >> 8);
+        d[0x2A56 + i * 4] = i < 4 ? (uint8_t)m->game_ds : 0; d[0x2A57 + i * 4] = i < 4 ? (uint8_t)(m->game_ds >> 8) : 0;
+    }
+    d[0x6410] = 0;   /* speed: Fast (one retrace per frame) */
+    d[0x640D] = 0;   /* scrolling: Smooth */
+    music_line(m);
+    m->mem[aop + 2] = 0x54; m->mem[aop + 3] = 0x2A;     /* mov ax,2A54 */
+    m->cpu.hook = game_hook; m->cpu.hook_ctx = m;
+    m->cpu.hook_lin[0] = amm + 10;                      /* the call of the main menu */
+    m->cpu.hook_lin[1] = aop + 18;                      /* after the Options menu call (add sp,0Ch) */
+    machine_logf(m, 1, "menus patched (main %05X, options %05X)\n", amm, aop);
 }
 
 /* called after the game changes the speaker gate or the timer 2 pitch */
@@ -903,10 +973,12 @@ void machine_intro_event(Machine *m, int ev) {
     /* the main menu (after the adapter menu) asks for the mouse: from now on
      * the title screen is over, whatever the start-up speed */
     int sets = m->adapter_given ? 1 : 2;   /* without the adapter menu, one mode set less */
+    if (!m->cpu.hook_lin[0] && m->game_ds) menu_patch(m);   /* the game's data segment is known now */
     if (m->mode_sets >= sets) m->menu_reached = 1;
     if (m->intro_phase == 1 && m->mode_sets >= sets) {
         /* the main menu (after the adapter menu) asks for the mouse */
         machine_end_intro(m);
+        m->main_menu = 1;   /* the first main menu: the music goes on */
         machine_logf(m, 1, "intro ends (main menu)\n");
     }
 }
@@ -1416,6 +1488,13 @@ int machine_render(Machine *m, uint32_t *rgba, int *w, int *h) {
         }
         m->hades_visible = W == 320 && m->vmode == 0x0D && !outside && hs[0] >= 3000 && hs[1] + hs[2] >= 300 && other < 50;
         m->screen = W == 320 && m->vmode == 0x0D && !outside ? screen_recognise(m, start) : SCREEN_OTHER;
+        /* back in the world (or another screen) for a second: the menu is
+         * over. Not at once: after Esc the world can still show for a few
+         * frames before the game draws its menu */
+        if (m->screen == SCREEN_SCROLL) m->menu_left_us = 0;
+        else if (!m->menu_left_us) m->menu_left_us = m->time_us;
+        else if (m->time_us - m->menu_left_us > 1e6) m->main_menu = 0;
+        music_update(m);
         /* the journal's map: the places the knight has been */
         if (outside && m->game_ds && m->menu_reached && m->map_log) {
             const uint8_t *d = m->mem + ((uint32_t)m->game_ds << 4);
@@ -1538,6 +1617,7 @@ void machine_run(Machine *m, double us) {
         if (c->fault) { c->fault = 0; }
     }
     sfx_poll(m);
+    music_update(m);
     opl_sync(m);
     /* find the VGA driver's frame-present routine (RTSVGA.OVL) to count frames */
     if (m->time_us - m->sig_scan_us > 1e6) {

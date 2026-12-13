@@ -685,7 +685,13 @@ static void int21(Machine *m) {
          * of day), so that a game that times itself with it sees the seconds
          * and the hundredths move together, as on a real PC */
         double now = m->clock_base + m->time_us / 1e6;
-        time_t t = (time_t)now; struct tm *tm = localtime(&t);
+        /* localtime() only once a second: the title screens wait in Turbo C's
+         * sleep(), which asks for the time some 57,000 times a second, and
+         * localtime() is slow on Windows (it made the music stutter) */
+        static time_t last_t = (time_t)-1; static struct tm last_tm;
+        time_t t = (time_t)now;
+        if (t != last_t) { struct tm *lt = localtime(&t); if (lt) last_tm = *lt; last_t = t; }
+        const struct tm *tm = &last_tm;
         setCH(c, (uint8_t)tm->tm_hour); setCL(c, (uint8_t)tm->tm_min); setDH(c, (uint8_t)tm->tm_sec);
         setDL(c, (uint8_t)((uint64_t)((now - (double)t) * 100.0) % 100));
         break;

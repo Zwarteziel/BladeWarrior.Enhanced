@@ -152,6 +152,12 @@ typedef struct Machine {
     int sfx_active[SFX_COUNT]; double sfx_start[SFX_COUNT]; int sfx_quiet[SFX_COUNT]; /* extra attenuation */
     int thunder;               /* 1 = thunder after the lightning (AdLib mode) */
     double thunder_at; int thunder_kind, thunder_quiet;
+    /* music on the OPL3 (title theme, start-up and main menu) */
+    int music_on;              /* setting: music enabled (ini music=, the Options menu) */
+    int music_changed;         /* set when the Options menu toggled music_on (for the ini) */
+    int mus_want, main_menu;   /* the music is wanted (played by music.c) */
+    double menu_left_us;
+    uint32_t opt_hook_ip, opt_ds;   /* the patched Options menu */
     int pick_active, pick_step, sfx_in_pick, last_reach; uint16_t pick_prev; double pick_start;  /* the pick-up tune, lower and faster */
     double sfx_next;           /* audio_gen_pos of the next register update */
     uint32_t sfx_rng;
@@ -223,6 +229,7 @@ enum { ADL_CLARINET = 0, ADL_FLUTE, ADL_ORGAN, ADL_MARIMBA, ADL_INSTRUMENTS };
 void machine_set_instrument(Machine *m, int instr);
 void machine_set_effects(Machine *m, int on);
 void machine_set_thunder(Machine *m, int on);
+void machine_set_music(Machine *m, int on);
 void machine_joystick(Machine *m, float x, float y, float x2, float y2, int buttons);
 
 /* render current display into 640x400 or 320x200 RGBA; returns 1 if valid */

@@ -699,10 +699,12 @@ int cpu_run(CPU *c, int n) {
     int i;
     for (i = 0; i < n && !c->halted; i++) {
         c->inhibit_irq = 0;
-        if (c->watch_lin | c->watch2_lin) {
+        if (c->watch_lin | c->watch2_lin | c->hook_lin[0] | c->hook_lin[1]) {
             uint32_t lin = ((uint32_t)c->s[CS] << 4) + c->ip;
             if (lin == c->watch_lin) c->watch_hits++;
             if (lin == c->watch2_lin) c->watch2_icount = c->icount;
+            if (lin == c->hook_lin[0] && c->hook) c->hook(c->hook_ctx, 0);
+            if (lin == c->hook_lin[1] && c->hook) c->hook(c->hook_ctx, 1);
         }
         step(c);
         c->icount++;

@@ -10,6 +10,7 @@
 #include <string.h>
 #include <ctype.h>
 #include "machine.h"
+#include "music.h"
 #include "hle.h"
 #include "crt_gl.h"
 
@@ -28,6 +29,7 @@ typedef struct {
     char gamedir[1024];
     double cycles;       /* emulated instructions per millisecond, as DOSBox 'cycles' */
     double frame_rate;   /* steady frames per second (retrace rate); 0 = as the original */
+    int frame_pacing;    /* 1 = the frame rate fitted to the monitor (each frame shown equally long) */
     double intro_cycles; /* speed of the start-up (logo, title screen); 0 = full speed */
     int adapter;         /* 0 = the game's adapter menu, 1 CGA, 2 EGA, 3 VGA */
     int fullscreen;
@@ -51,6 +53,7 @@ typedef struct {
     int instrument;      /* ADL_* */
     int effects;         /* 1 = new AdLib effects: sword swing, hitting an enemy */
     int thunder;         /* 1 = thunder after the lightning (AdLib) */
+    int music;           /* 1 = the title theme at start-up and in the main menu */
     int volume;
     int mouse;           /* 1 = Windows mouse drives the game's pointer */
     int click_once;      /* 1 = a mouse click acts once, however long it is held */
@@ -77,6 +80,7 @@ static void config_defaults(Config *cfg) {
     memset(cfg, 0, sizeof *cfg);
     cfg->cycles = 40000;
     cfg->frame_rate = 27;
+    cfg->frame_pacing = 1;
     cfg->intro_cycles = 1200;
     cfg->adapter = 3;
     cfg->width = 1280; cfg->height = 960;
@@ -94,7 +98,7 @@ static void config_defaults(Config *cfg) {
       cfg->area_of_path[6] = cfg->area_of_path[14] = AREA_GREEN;
       cfg->area_of_path[4] = cfg->area_of_path[12] = AREA_MAUVE;
       cfg->area_of_path[2] = cfg->area_of_path[10] = AREA_BLUSH; }
-    cfg->ltn_lo = 6; cfg->ltn_hi = 20; cfg->ltn_murk = 1; cfg->murk_storm = 0; cfg->effects = 1; cfg->thunder = 1;
+    cfg->ltn_lo = 6; cfg->ltn_hi = 20; cfg->ltn_murk = 1; cfg->murk_storm = 0; cfg->effects = 1; cfg->thunder = 1; cfg->music = 1;
     cfg->sound = 1;
     cfg->volume = 70;
     cfg->mouse = 1;
@@ -208,6 +212,11 @@ static void config_write(const char *path, const Config *c) {
         ";       the speed depends on how busy the screen is\n"
         "; Ctrl+F11 / Ctrl+F12 make it slower / faster while playing (saved here).\n"
         "frame_rate=%g\n"
+        "; Fit the frame rate to the monitor, so that every frame stays on the\n"
+        "; screen equally long and the scrolling runs evenly: the nearest rate that\n"
+        "; divides the refresh rate (144 Hz: 28.8 fps, 60 or 120 Hz: 30, 165 Hz:\n"
+        "; 27.5). on or off (off: exactly frame_rate, shown 5 or 6 times in turn)\n"
+        "frame_pacing=%s\n"
         "; Speed of the emulated PC, in the same unit as the 'cycles' setting of\n"
         "; DOSBox: about the number of instructions per millisecond. With a frame\n"
         "; rate set, this only needs to be high enough for every frame (the default\n"
@@ -226,7 +235,7 @@ static void config_write(const char *path, const Config *c) {
         "; game itself accepts it on its command line); menu shows the game's own\n"
         "; adapter menu at every start.\n"
         "adapter=%s\n\n",
-        c->gamedir, c->frame_rate, c->cycles, c->intro_cycles,
+        c->gamedir, c->frame_rate, c->frame_pacing ? "on" : "off", c->cycles, c->intro_cycles,
         c->adapter == 1 ? "cga" : c->adapter == 2 ? "ega" : c->adapter == 3 ? "vga" : "menu");
     fprintf(f,
         "[display]\n"
@@ -317,6 +326,9 @@ static void config_write(const char *path, const Config *c) {
         "; Thunder after the lightning (lightning=on) for adlib: a far rumble, or a\n"
         "; crack and a heavy rumble right after the flash when Murk is near. on or off\n"
         "thunder=%s\n"
+        "; Music at start-up and in the main menu: a title theme for the OPL3 (Sound\n"
+        "; Blaster Pro 2 / 16). Also in the game's Options menu. on or off\n"
+        "music=%s\n"
         "; volume 0 - 100\n"
         "volume=%d\n\n"
         "[controls]\n"
@@ -328,7 +340,7 @@ static void config_write(const char *path, const Config *c) {
         ";     is down, so one click could change an option several times.\n"
         "; 0 = as the original.\n"
         "click_once=%d\n\n",
-        c->sound == 1 ? "adlib" : (c->sound == 2 ? "pcspeaker" : "off"), instrument_names[c->instrument], c->effects ? "on" : "off", c->thunder ? "on" : "off", c->volume, c->mouse, c->click_once);
+        c->sound == 1 ? "adlib" : (c->sound == 2 ? "pcspeaker" : "off"), instrument_names[c->instrument], c->effects ? "on" : "off", c->thunder ? "on" : "off", c->music ? "on" : "off", c->volume, c->mouse, c->click_once);
     fprintf(f,
         "[gamepad]\n"
         "; The left stick works as the cursor keys: walk left and right, Up =\n"
@@ -377,6 +389,7 @@ static void config_load(Config *cfg, const char *path) {
             if (!strcmp(k, "gamedir")) snprintf(cfg->gamedir, sizeof cfg->gamedir, "%s", v);
             else if (!strcmp(k, "cycles") && !old_ini) cfg->cycles = atof(v); /* 0.1.x: cycles set the game speed */
             else if (!strcmp(k, "frame_rate")) cfg->frame_rate = atof(v);
+            else if (!strcmp(k, "frame_pacing")) cfg->frame_pacing = !(!SDL_strcasecmp(v, "off") || !strcmp(v, "0"));
             else if (!strcmp(k, "intro_cycles")) cfg->intro_cycles = atof(v);
             else if (!strcmp(k, "adapter")) cfg->adapter = !SDL_strcasecmp(v, "cga") ? 1 : !SDL_strcasecmp(v, "ega") ? 2 : !SDL_strcasecmp(v, "vga") ? 3 : 0;
         } else if (!strcmp(section, "display")) {
@@ -416,6 +429,7 @@ static void config_load(Config *cfg, const char *path) {
             else if (!strcmp(k, "instrument")) cfg->instrument = instrument_from_str(v);
             else if (!strcmp(k, "effects")) cfg->effects = !(!SDL_strcasecmp(v, "off") || !strcmp(v, "0"));
             else if (!strcmp(k, "thunder")) cfg->thunder = !(!SDL_strcasecmp(v, "off") || !strcmp(v, "0"));
+            else if (!strcmp(k, "music")) cfg->music = !(!SDL_strcasecmp(v, "off") || !strcmp(v, "0"));
             else if (!strcmp(k, "volume")) cfg->volume = atoi(v);
         } else if (!strcmp(section, "controls")) {
             if (!strcmp(k, "mouse")) cfg->mouse = atoi(v);
@@ -602,6 +616,8 @@ typedef struct {
     SDL_Texture *tex, *sharp;
     int tex_w, tex_h, sharp_k;
     SDL_AudioStream *audio;
+    SDL_AudioStream *mus_audio;   /* the title theme, filled from the audio thread */
+    MusicPlayer *music;
     SDL_Gamepad *pad;
     Action act[PB_COUNT], act_lb[PB_COUNT];
     int btn_down[PB_COUNT];       /* button state (incl. triggers) */
@@ -629,7 +645,24 @@ typedef struct {
     Uint64 key_click_end; int key_click_x, key_click_y;
     SDL_Scancode pending_sc; Uint64 pending_until, pending_release; /* I / M / J pressed on the map or inventory */
     int show_position;            /* Ctrl+F3: path, place and palette in the title bar */
+    /* frame pacing: the emulation advances one monitor frame per loop */
+    double refresh;          /* monitor refresh rate (Hz), 0 unknown */
+    int pace_n;              /* monitor frames per game frame, 0 = no pacing */
+    double pace_wall, pace_emu, pace_avg; Uint64 refresh_check;
 } App;
+
+/* SDL's audio thread asks for more music: make exactly that much */
+static void SDLCALL music_feed(void *ud, SDL_AudioStream *st, int additional, int total) {
+    (void)total;
+    int16_t buf[1024 * 2];
+    int frames = (additional + 3) / 4;
+    while (frames > 0) {
+        int n = frames < 1024 ? frames : 1024;
+        music_render((MusicPlayer *)ud, buf, n);
+        SDL_PutAudioStreamData(st, buf, n * 4);
+        frames -= n;
+    }
+}
 
 static void send_key(App *a, int code, int down) {
     if (!code) return;
@@ -776,9 +809,36 @@ static void update_layout(App *a) {
     a->dst.x = (float)((ww - a->dst.w) / 2); a->dst.y = (float)((wh - a->dst.h) / 2);
 }
 
+/* the game's frame rate as used: frame_rate, or with frame_pacing the
+ * nearest rate that divides the monitor's refresh rate */
+static double game_rate(App *a) {
+    if (a->cfg.frame_rate <= 0) return 0;
+    return a->pace_n ? a->refresh / a->pace_n : a->cfg.frame_rate;
+}
+static void apply_rate(App *a) {
+    a->pace_n = 0;
+    if (a->cfg.frame_pacing && a->cfg.frame_rate > 0 && a->refresh >= 30 && a->pace_avg > 0.7 / a->refresh) {
+        int n = (int)(a->refresh / a->cfg.frame_rate + 0.5);
+        a->pace_n = n < 1 ? 1 : n;
+    }
+    double f = game_rate(a);
+    if (a->m->intro_phase == 1) a->m->saved_retrace_hz = f; else a->m->retrace_hz = f;
+}
+static void update_title(App *a);
+static void check_refresh(App *a) {
+    SDL_DisplayID d = SDL_GetDisplayForWindow(a->win);
+    const SDL_DisplayMode *dm = d ? SDL_GetCurrentDisplayMode(d) : NULL;
+    double r = dm ? dm->refresh_rate : 0;
+    int was = a->pace_n; double wr = a->refresh;
+    a->refresh = r;
+    apply_rate(a);
+    if (was != a->pace_n || wr != r) update_title(a);
+}
+
 static void update_title(App *a) {
     char title[256];
-    int n = a->cfg.frame_rate > 0 ? snprintf(title, sizeof title, APP_NAME " v" APP_VERSION "  |  %.0f fps", a->cfg.frame_rate)
+    double gr = game_rate(a);
+    int n = a->cfg.frame_rate > 0 ? snprintf(title, sizeof title, gr == (int)gr ? APP_NAME " v" APP_VERSION "  |  %.0f fps" : APP_NAME " v" APP_VERSION "  |  %.1f fps", gr)
                                   : snprintf(title, sizeof title, APP_NAME " v" APP_VERSION "  |  %.0f cycles", a->cfg.cycles);
     if (a->tempo > 0 && a->tempo < 0.97) n += snprintf(title + n, sizeof title - n, "  |  tempo %.0f%%", a->tempo * 100);
     int pp, pl, mp, ml, md;
@@ -987,7 +1047,7 @@ static void set_frame_rate(App *a, double f) {
     if (f < 10) f = 10;
     if (f > 70) f = 70;
     a->cfg.frame_rate = f;
-    if (a->m->intro_phase == 1) a->m->saved_retrace_hz = f; else a->m->retrace_hz = f;
+    apply_rate(a);
     char v[32]; snprintf(v, sizeof v, "%.0f", f);
     ini_set(a->ini_path, "game", "frame_rate", v);
     char msg[64]; snprintf(msg, sizeof msg, "Speed: %.0f frames per second (saved)", f);
@@ -1117,15 +1177,32 @@ int main(int argc, char **argv) {
 
     if (a->cfg.sound) {
         SDL_AudioSpec spec = {SDL_AUDIO_S16, 2, 44100};
-        a->audio = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, NULL, NULL);
+        /* one device, two streams: the game's sound (filled by the main
+         * loop) and the music (filled by SDL's audio thread itself, as the
+         * sound card asks for more). SDL_OpenAudioDeviceStream cannot be
+         * used: a device opened that way takes no second stream. */
+        SDL_AudioDeviceID dev = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+        a->audio = dev ? SDL_CreateAudioStream(&spec, &spec) : NULL;
+        if (a->audio && !SDL_BindAudioStream(dev, a->audio)) { SDL_DestroyAudioStream(a->audio); a->audio = NULL; }
+        if (!a->audio && dev) SDL_CloseAudioDevice(dev);
         if (a->audio) {
             machine_set_audio_rate(a->m, 44100);
             machine_set_instrument(a->m, a->cfg.instrument);
             machine_set_effects(a->m, a->cfg.effects);
             machine_set_thunder(a->m, a->cfg.thunder);
+            a->m->music_on = a->cfg.music;
             machine_set_speaker_mode(a->m, a->cfg.sound == 1 ? 1 : 0);
             SDL_SetAudioStreamGain(a->audio, a->cfg.volume / 100.0f);
-            SDL_ResumeAudioStreamDevice(a->audio);
+            a->music = music_create(44100);
+            a->mus_audio = a->music ? SDL_CreateAudioStream(&spec, &spec) : NULL;
+            if (a->mus_audio) {
+                SDL_SetAudioStreamGetCallback(a->mus_audio, music_feed, a->music);
+                SDL_SetAudioStreamGain(a->mus_audio, a->cfg.volume / 100.0f);
+                if (!SDL_BindAudioStream(dev, a->mus_audio)) {
+                    SDL_Log("music stream: %s", SDL_GetError());
+                    SDL_DestroyAudioStream(a->mus_audio); a->mus_audio = NULL;
+                }
+            }
         }
     }
     if (!a->gl && !a->cfg.renderer_sdl && a->cfg.shader != SHADER_NONE)
@@ -1291,6 +1368,28 @@ int main(int argc, char **argv) {
         double dt = (now - last) / freq;
         last = now;
         if (dt > 0.25) dt = 0.25;
+        /* frame pacing: with vsync each loop is one monitor frame; advance the
+         * emulation by exactly that, so that a game frame comes every n
+         * monitor frames. The emulated clock is kept within 40 ms of the real
+         * one by now and then running one step less or more. */
+        a->pace_avg = a->pace_avg * 0.95 + dt * 0.05;
+        if (SDL_GetTicks() >= a->refresh_check) { a->refresh_check = SDL_GetTicks() + 1000; check_refresh(a); }
+        double edt = dt;
+        if (a->pace_n) {
+            double step = 1.0 / a->refresh;
+            if (dt > 3 * step) { a->pace_wall = a->pace_emu = 0; }   /* a stall: follow the clock */
+            else {
+                a->pace_wall += dt;
+                /* whole monitor frames since the last loop: one with vsync, more
+                 * when the computer missed a refresh (then the emulation must
+                 * keep up, or the sound runs dry and stutters) */
+                int k = (int)(dt / step + 0.5); if (k < 1) k = 1;
+                double ahead = a->pace_emu + k * step - a->pace_wall;
+                edt = ahead > 0.04 ? (k - 1) * step : ahead < -0.04 ? (k + 1) * step : k * step;
+                a->pace_emu += edt;
+                if (a->pace_wall > 60) { a->pace_wall -= 60; a->pace_emu -= 60; }
+            }
+        }
         poll_gamepad(a, dt);
         if (getenv("BWE_DEBUG_POS")) a->show_position = 1;
         if (getenv("BWE_DEBUG_AUTOPLAY")) { /* test hook: choose VGA, start the game, walk right */
@@ -1305,7 +1404,12 @@ int main(int argc, char **argv) {
             else if (step == 13 && t > 40.0) { send_key(a, 0x14D, 1); step++; }
             if (getenv("BWE_DEBUG_JOURNAL") && step == 14 && t > atof(getenv("BWE_DEBUG_JOURNAL"))) { send_key(a, 0x14D, 0); fprintf(stderr, "[journal] %d\n", machine_journal_open(a->m)); step++; }
         }
-        if (!machine_journal_active(a->m)) machine_run(a->m, dt * 1e6);
+        if (!machine_journal_active(a->m)) machine_run(a->m, edt * 1e6);
+        if (a->mus_audio) music_set_want(a->music, a->m->mus_want);
+        if (a->m->music_changed) {   /* Music toggled in the game's Options menu: keep it */
+            a->m->music_changed = 0; a->cfg.music = a->m->music_on;
+            config_write(a->ini_path, &a->cfg);
+        }
         /* the journal's map: places visited, kept per save game in mapped.log,
          * so that the save games stay as the game makes them */
         if (a->m->gam_event && !a->cfg.journal_map) a->m->gam_event = 0;
@@ -1324,16 +1428,24 @@ int main(int argc, char **argv) {
         }
 
         if (a->audio) {
+            /* A cushion of sound in the queue bridges a moment in which the
+             * computer is busy (opening the game's files at start-up, say):
+             * afterwards the emulation catches up and refills it. While the
+             * music plays (start-up, menus) the cushion is large, 150 ms; in
+             * the game it is kept small, so that the sound effects follow the
+             * picture closely. */
             const int bytes_per_ms = 44100 * 4 / 1000;
+            int menu = a->m->intro_phase == 1 || a->m->main_menu;
+            int cushion = menu ? 150 : 60, most = menu ? 250 : 80;
             int queued = SDL_GetAudioStreamQueued(a->audio);
             if (queued < 5 * bytes_per_ms) {
-                static int16_t silence[44100 / 1000 * 60 * 2];
-                SDL_PutAudioStreamData(a->audio, silence, sizeof silence);
-                queued += (int)sizeof silence;
+                static int16_t silence[44100 / 1000 * 150 * 2];
+                SDL_PutAudioStreamData(a->audio, silence, cushion * bytes_per_ms);
+                queued += cushion * bytes_per_ms;
             }
             int n;
             while ((n = machine_audio_pull(a->m, abuf, 8192)) > 0) {
-                if (queued < 200 * bytes_per_ms) { SDL_PutAudioStreamData(a->audio, abuf, n * 4); queued += n * 4; }
+                if (queued < most * bytes_per_ms) { SDL_PutAudioStreamData(a->audio, abuf, n * 4); queued += n * 4; }
             }
         }
         { static int last_phase = -1; if (a->m->intro_phase != last_phase) { last_phase = a->m->intro_phase; update_title(a); if (getenv("BWE_DEBUG_AUTOPLAY")) fprintf(stderr, "[phase] %d at %.1f s ips=%.1f hz=%.0f\n", last_phase, a->m->time_us / 1e6, a->m->ips, a->m->retrace_hz); } }
