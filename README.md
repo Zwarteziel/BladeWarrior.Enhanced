@@ -117,59 +117,6 @@ the keyboard.
 Every button can be changed in the `[gamepad]` and `[gamepad_layer]` sections
 of the ini file.
 
-## Changes
-
-- **1.3.0** - Blade Warrior Enhanced now runs on
-  [ZWZ.DOS.Enhanced.Core](https://github.com/Zwarteziel/ZWZ.DOS.Enhanced.Core),
-  the emulator core it shares with the other Enhanced games (in `core/`).
-  Everything Blade Warrior adds - the AdLib sound, the effects and thunder,
-  the music, the colours of the Amiga version, the lightning, the journal and
-  the patched menus - is now game code on top of that core (`src/`).
-  The ini file is rewritten in the new layout on first start, keeping your
-  settings (the old one stays as `bladewar-enhanced.ini.bak`): `cycles=`
-  becomes `mips=` (40000 cycles = 40 MIPS), and the settings of `[sound]`
-  and `[controls]` move to `[game]`. `sound=pcspeaker` is now
-  `sound=speaker`. Screenshots are now called `bladewarNNNN.bmp`. On the
-  menus, the map, the inventory, the laboratory and the trade screen the left
-  stick now moves the mouse pointer (the right stick still does too); in the
-  world it stays the arrow keys. There A clicks too, and Enter and Ctrl act
-  once per press (with `click_once=1`), as the mouse click does: an option
-  no longer flips on and off while the key or button is held. A is now Ctrl:
-  hold it and push the left stick for the four attacks, as on the keyboard
-  (Y is now the inventory, X Space and B the map; a button set to M, I or J
-  works on the map and the inventory as those keys do). An older ini keeps its
-  own buttons; `a=CTRL`, `x=SPACE`, `b=M` and `y=I` in `[gamepad]` give the
-  new ones. The music is now off by default, as the original had none: turn
-  it on with `music=on` in the ini file or in the game's Options menu (an
-  older ini keeps its own setting).
-
-- **1.2.3** - The music no longer stutters at start-up: the title theme now
-  has an OPL3 of its own, played by the audio thread, so that the computer
-  being busy (opening the game's files, the window appearing) cannot
-  interrupt it.
-- **1.2.2** - Smoother music at start-up: a larger sound cushion (150 ms)
-  while the music plays bridges the moments in which the computer is busy
-  opening the game's files, and the time of day (asked some 57,000 times a
-  second by the title screens) is worked out once a second.
-- **1.2.1** - The Options menu shows Mouse, Music, Sound and Exit: Speed and
-  Scroll are gone (the speed stays Fast, the scrolling Smooth). With frame
-  pacing the emulation now keeps up when the computer misses a monitor
-  refresh, so the music no longer stutters at start-up.
-- **1.2.0** - Frame pacing (`frame_pacing=on`): the frame rate is fitted to the
-  monitor, so that every frame stays on screen equally long and the
-  scrolling runs evenly (144 Hz: 28.8 fps, 60 or 120 Hz: 30 fps). The game
-  itself scrolls by redrawing the landscape 2 pixels further on a second
-  page each frame (EGA mode 0Dh, page flipping, no hardware panning).
-- **1.1.1** - The music starts reliably when you go back to the main menu with
-  Esc (it could fade out at once, when the world still showed for a moment).
-- **1.1.0** - Music: a title theme, "The Silhouette Lands", plays on the OPL3
-  (Sound Blaster Pro 2 / 16) at start-up and in the main menu, as a seamless
-  loop, and fades out when the game starts. The game's Options menu has a new
-  line, Music Enabled / Disabled, above Sound; the choice is kept in the ini
-  (`music=`). The music uses the OPL3's second bank, so the sound effects
-  keep their own channels. Composed with `tools/music` (score, OPL renderer).
-- **1.0.0** - First public release
-
 ## Building from source
 
 The Windows build is cross-compiled on Linux with mingw-w64 and a static SDL3
