@@ -569,6 +569,19 @@ static void kbq_put(Machine *m, int scancode, int ext, int down);
 
 void machine_key(Machine *m, int scancode, int ext, int down) {
     int code = scancode | (ext ? 0x100 : 0);
+    for (int i = 0; i < 4; i++) {
+        if (!m->key_once[i] || m->key_once[i] != code) continue;
+        /* a key that acts once per press (Machine.key_once) */
+        if (down) {
+            if (m->ko_held == code) return;   /* still held: no repeat */
+            m->ko_held = code;
+            if (m->ko_state && m->ko_code == code) return;   /* the last press is not done yet */
+            if (m->ko_state) kbq_put(m, m->ko_code & 0xFF, (m->ko_code & 0x100) != 0, 0);   /* another key-once key */
+            m->ko_code = code; m->ko_state = 1;
+            kbq_put(m, scancode, ext, 1);
+        } else if (m->ko_held == code) m->ko_held = 0;   /* the release is sent by service_events */
+        return;
+    }
     int modifier = scancode == 0x2A || scancode == 0x36 || scancode == 0x1D || scancode == 0x38 || scancode == 0x3A || scancode == 0x45 || scancode == 0x46;
     if (down && !modifier) { m->typ_code = code; m->typ_next_us = m->time_us + m->typ_delay_us; }
     else if (!down && code == m->typ_code) m->typ_code = 0;
@@ -789,6 +802,17 @@ static void service_events(Machine *m) {
         m->kbq_head = (m->kbq_head + 1) & 255;
         pic_raise(m, 1);
         m->kb_next_us = m->time_us + 1000.0;
+        /* a key-once press reached the game: it is released after the next retrace */
+        if (m->ko_state == 1 && m->kb_data == (m->ko_code & 0xFF)) { m->ko_state = 2; m->ko_rc = m->retrace_count; m->ko_release_at = m->time_us; }
+    }
+    /* (or after 200 ms, for a program that does not wait for the retrace) */
+    if (m->ko_state == 2 && (m->retrace_count != m->ko_rc || m->time_us - m->ko_release_at > 200000.0)) {
+        m->ko_state = 3;
+        m->ko_release_at = m->time_us + (m->key_once_delay_us > 0 ? m->key_once_delay_us : 8000.0);
+    }
+    if (m->ko_state == 3 && m->time_us >= m->ko_release_at) {
+        kbq_put(m, m->ko_code & 0xFF, (m->ko_code & 0x100) != 0, 0);
+        m->ko_state = 0;
     }
 }
 

@@ -77,6 +77,15 @@ typedef struct Machine {
      * games that reset the driver after every menu choice). Both 0 = as a
      * real driver. */
     int mouse_click_once, mouse_keep_on_reset, mouse_reset_done;
+    /* key_once: keys (scancode, 0x100 + code for an extended key; 0 =
+     * unused) that act once per press, for games that act on every frame in
+     * which a key is down (Blade Warrior's menus and Enter): the game sees
+     * the key down until the first frame after it got it, however long it
+     * is held, and no key repeat. key_once_delay_us: how long after the
+     * start of that frame's retrace the release comes (default 8 ms). */
+    int key_once[4];
+    double key_once_delay_us;
+    int ko_code, ko_state, ko_held; uint64_t ko_rc; double ko_release_at;
     int mouse_phys;            /* buttons really held */
     int mouse_shown_btn;       /* buttons the game may see (mouse_click_once) */
     int mouse_seen[3];
