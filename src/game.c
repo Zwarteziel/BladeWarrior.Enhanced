@@ -172,9 +172,10 @@ static void ini_write(FILE *f, const Config *c) {
         "; Music at start-up and in the main menu: a title theme for the OPL3 (Sound\n"
         "; Blaster Pro 2 / 16). Also in the game's Options menu. on or off\n"
         "music=%s\n"
-        "; 1 = one mouse click (or gamepad click) does one thing, however long the\n"
-        ";     button is held. The original acts on every frame in which the button\n"
-        ";     is down, so one click could change an option several times.\n"
+        "; 1 = one mouse click, gamepad click or press of Enter does one thing,\n"
+        ";     however long it is held. The original acts on every frame in which\n"
+        ";     the button or key is down, so one press could change an option\n"
+        ";     several times.\n"
         "; 0 = as the original.\n"
         "click_once=%d\n",
         BC.intro_cycles, BC.adapter == 1 ? "cga" : BC.adapter == 2 ? "ega" : BC.adapter == 3 ? "vga" : "menu",
@@ -244,6 +245,7 @@ static void start(Machine *m, const Config *c) {
     /* Blade Warrior resets the mouse driver after every menu choice */
     m->mouse_keep_on_reset = 1;
     m->mouse_click_once = BC.click_once;
+    if (BC.click_once) { m->key_once[0] = 0x1C; m->key_once[1] = 0x11C; }   /* Enter (and keypad Enter) acts once per press */
     if (BC.intro_cycles > 0) { B.intro_ips = BC.intro_cycles / 1000.0; B.intro_phase = 1; m->phase_ips = B.intro_ips; }
     /* the sound: the game's speaker tones on the AdLib (sound=adlib) or on the
      * PC speaker (sound=speaker) */
