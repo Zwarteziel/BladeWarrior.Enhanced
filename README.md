@@ -98,7 +98,7 @@ are made with.
 
 | Gamepad | Game |
 |---|---|
-| Left stick / d-pad | Cursor keys: walk, catch (up), pick up (down); in menus: move the pointer |
+| Left stick / d-pad | Cursor keys: walk, catch (up), pick up (down). Left stick on the menus, map, inventory, laboratory and trade screen: the mouse pointer |
 | Y | Overhead slash (Ctrl+Up) |
 | X | Low slash (Ctrl+Left) |
 | B | High thrust (Ctrl+Right); on the menus, map, inventory, laboratory and trade screen: Esc |
@@ -129,7 +129,10 @@ of the ini file.
   settings (the old one stays as `bladewar-enhanced.ini.bak`): `cycles=`
   becomes `mips=` (40000 cycles = 40 MIPS), and the settings of `[sound]`
   and `[controls]` move to `[game]`. `sound=pcspeaker` is now
-  `sound=speaker`. Screenshots are now called `bladewarNNNN.bmp`.
+  `sound=speaker`. Screenshots are now called `bladewarNNNN.bmp`. On the
+  menus, the map, the inventory, the laboratory and the trade screen the left
+  stick now moves the mouse pointer (the right stick still does too); in the
+  world it stays the arrow keys.
 
 - **1.2.3** - The music no longer stutters at start-up: the title theme now
   has an OPL3 of its own, played by the audio thread, so that the computer

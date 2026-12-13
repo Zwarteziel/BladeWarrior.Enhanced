@@ -290,6 +290,15 @@ static void addr_hook(Machine *m, int k) { bw_menu_hook(m, k); }
 
 static int monitor_ega(Machine *m) { return m->stat_dac == 0; }   /* VGA once the game sets VGA colours */
 
+/* the left stick moves the pointer on the screens with one: until the main
+ * menu has appeared, and on the menus, map, inventory, laboratory, trade
+ * screen and tower; in the world it is the arrow keys */
+static int stick_pointer(Machine *m) {
+    (void)m;
+    if (B.journal) return 0;
+    return !B.menu_reached || bw_menu_screen() || B.screen == SCREEN_TOWER;
+}
+
 static int paused(Machine *m) { (void)m; return B.journal; }
 
 static int overlay(Machine *m, uint32_t *rgba, int *w, int *h) {
@@ -534,7 +543,8 @@ const GameInfo GAME = {
     .pad_help =
         "; The attacks of the manual: CTRL+UP overhead slash, CTRL+LEFT low slash,\n"
         "; CTRL+RIGHT high thrust, CTRL+DOWN low thrust. B is Esc on the menus, the\n"
-        "; map and the inventory.\n",
+        "; map and the inventory. On the menus, the map, the inventory, the\n"
+        "; laboratory and the trade screen the left stick moves the pointer.\n",
     .pad_layer_help = " By default the ten spell\n; slots (F1 - F10) that you fill in the laboratory.",
     .defaults = defaults,
     .start = start,
@@ -544,6 +554,7 @@ const GameInfo GAME = {
     .build_args = build_args,
     .key = key,
     .pad = pad,
+    .stick_pointer = stick_pointer,
     .paused = paused,
     .frame = frame,
     .title = title,
