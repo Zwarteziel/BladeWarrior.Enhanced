@@ -80,10 +80,11 @@ Added by Blade Warrior Enhanced:
 | Key | Action |
 |---|---|
 | Alt+Enter or F11 | Full screen on/off |
-| F12 | Screenshot (`bladeNNNN.bmp`) |
-| Ctrl+F11 / Ctrl+F12 | Slower / faster: frame rate -1 / +1 (saved in the ini file; with `frame_rate=0` the cycles) |
+| F12 | Screenshot (`bladewarNNNN.bmp`) |
+| Ctrl+F11 / Ctrl+F12 | Slower / faster: frame rate -1 / +1 (saved in the ini file; with `frame_rate=0` the CPU speed, `mips`) |
+| Ctrl+F9 | Speed, frame rate and CPU speed in the picture (they are always in the title bar) |
 | Ctrl+F6 | CRT shader on/off (saved) |
-| Ctrl+F5 | EGA / VGA monitor (saved) |
+| Ctrl+F5 or Ctrl+F1 | EGA / VGA monitor (saved) |
 | Ctrl+F4 | AdLib / PC speaker sound (saved) |
 | Ctrl+F3 | Show in the title bar the path and place you are on, and where Murk is |
 | M / I / Esc | On the map / inventory screen: back to the world (EGA and VGA) |
@@ -118,6 +119,18 @@ of the ini file.
 
 ## Changes
 
+- **1.3.0** - Blade Warrior Enhanced now runs on
+  [ZWZ.DOS.Enhanced.Core](https://github.com/Zwarteziel/ZWZ.DOS.Enhanced.Core),
+  the emulator core it shares with the other Enhanced games (in `core/`).
+  Everything Blade Warrior adds - the AdLib sound, the effects and thunder,
+  the music, the colours of the Amiga version, the lightning, the journal and
+  the patched menus - is now game code on top of that core (`src/`).
+  The ini file is rewritten in the new layout on first start, keeping your
+  settings (the old one stays as `bladewar-enhanced.ini.bak`): `cycles=`
+  becomes `mips=` (40000 cycles = 40 MIPS), and the settings of `[sound]`
+  and `[controls]` move to `[game]`. `sound=pcspeaker` is now
+  `sound=speaker`. Screenshots are now called `bladewarNNNN.bmp`.
+
 - **1.2.3** - The music no longer stutters at start-up: the title theme now
   has an OPL3 of its own, played by the audio thread, so that the computer
   being busy (opening the game's files, the window appearing) cannot
@@ -148,18 +161,25 @@ of the ini file.
 ## Building from source
 
 The Windows build is cross-compiled on Linux with mingw-w64 and a static SDL3
-3.2 (see `build.sh`). `tools/headless.c` runs the game without a window from a
-script with key presses, mouse clicks and screenshots, for tests.
+3.2 (see `build.sh`). The emulator core is in `core/`, a copy of
+[ZWZ.DOS.Enhanced.Core](https://github.com/Zwarteziel/ZWZ.DOS.Enhanced.Core)
+kept with `git subtree` (`git subtree pull --prefix=core
+https://github.com/Zwarteziel/ZWZ.DOS.Enhanced.Core.git main --squash`). The
+game code is in `src/`: `game.c` (settings, keys, gamepad, the hooks into the
+core), `sound.c`, `world.c`, `journal.c` and `music.c`. `build.sh` also
+builds `build/headless`, the core's test runner with this game, which runs
+the game without a window from a script with key presses, mouse clicks and
+screenshots.
 
 ## Licences
 
-- Blade Warrior Enhanced source code, including the emulation layer of SWOTL
-  Enhanced: GPL-3.0-or-later, (c) 2026 Zwarteziel. See `LICENSE`.
-- CRT shaders and image adjustments (`third_party/dosbox-staging-shaders`): MIT,
-  (c) The DOSBox Staging Team, Hyllian, Tyrells and others. See the README in
-  that folder.
-- Nuked-OPL3 (`third_party/opl3.c`, `opl3.h`, plays the sound effects in
-  AdLib mode): LGPL-2.1-or-later, (c) Nuke.YKT.
+- Blade Warrior Enhanced source code and ZWZ.DOS.Enhanced.Core (`core/`):
+  GPL-3.0-or-later, (c) 2026 Zwarteziel. See `LICENSE`.
+- CRT shaders and image adjustments (`core/third_party/dosbox-staging-shaders`):
+  MIT, (c) The DOSBox Staging Team, Hyllian, Tyrells and others. See the README
+  in that folder.
+- Nuked-OPL3 (`core/third_party/opl3.c`, `opl3.h`, plays the sound effects in
+  AdLib mode and the music): LGPL-2.1-or-later, (c) Nuke.YKT.
 - SDL3 (linked statically in the Windows build): zlib licence.
 - 8x8 BIOS font: derived from font8x8 by Daniel Hepper (public domain).
 - Icon: original pixel art made for this project, GPL-3.0-or-later.

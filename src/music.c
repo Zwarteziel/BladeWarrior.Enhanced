@@ -5,7 +5,7 @@
 #include "music.h"
 #include <math.h>
 #include <stdlib.h>
-#include <SDL3/SDL_atomic.h>
+#include <stdatomic.h>   /* want/playing are shared between the main and the audio thread */
 #include "../third_party/opl3.h"
 
 typedef struct { uint32_t t10; uint8_t kind, slot, note, vel; int16_t cents; } MusCmd;
@@ -33,7 +33,7 @@ static const uint8_t opoff[9] = {0, 1, 2, 8, 9, 10, 16, 17, 18};
 struct MusicPlayer {
     opl3_chip opl;
     int rate;
-    SDL_AtomicInt want, playing;
+    atomic_int want, playing;
     int play, fading, idx;
     double pos, t0, next, fade0;   /* in samples */
     uint8_t tl[12], key[12];
@@ -115,11 +115,11 @@ MusicPlayer *music_create(int rate) {
     return p;
 }
 void music_destroy(MusicPlayer *p) { free(p); }
-void music_set_want(MusicPlayer *p, int want) { if (p) SDL_SetAtomicInt(&p->want, want ? 1 : 0); }
-int music_playing(MusicPlayer *p) { return p && SDL_GetAtomicInt(&p->playing); }
+void music_set_want(MusicPlayer *p, int want) { if (p) atomic_store(&p->want, want ? 1 : 0); }
+int music_playing(MusicPlayer *p) { return p && atomic_load(&p->playing); }
 
 void music_render(MusicPlayer *p, int16_t *out, int frames) {
-    int want = SDL_GetAtomicInt(&p->want);
+    int want = atomic_load(&p->want);
     if (want && (!p->play || p->fading)) { if (p->play) stop_now(p); start(p); }
     else if (!want && p->play && !p->fading) { p->fading = 1; p->fade0 = p->pos; }
     for (int i = 0; i < frames; i++) {
@@ -127,5 +127,5 @@ void music_render(MusicPlayer *p, int16_t *out, int frames) {
         OPL3_GenerateResampled(&p->opl, out + i * 2);
         p->pos += 1.0;
     }
-    SDL_SetAtomicInt(&p->playing, p->play);
+    atomic_store(&p->playing, p->play);
 }
