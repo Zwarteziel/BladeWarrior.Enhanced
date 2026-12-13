@@ -81,7 +81,9 @@ typedef struct Machine {
      * unused) that act once per press, for games that act on every frame in
      * which a key is down (Blade Warrior's menus and Enter): the game sees
      * the key down until the first frame after it got it, however long it
-     * is held, and no key repeat. key_once_delay_us: how long after the
+     * is held, and no key repeat. The list may change at any time (e.g. per
+ * screen): a key pressed before it was on the list is released as usual.
+ * key_once_delay_us: how long after the
      * start of that frame's retrace the release comes (default 8 ms). */
     int key_once[4];
     double key_once_delay_us;
