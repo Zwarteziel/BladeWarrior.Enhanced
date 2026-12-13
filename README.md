@@ -102,7 +102,7 @@ are made with.
 | Y | Overhead slash (Ctrl+Up) |
 | X | Low slash (Ctrl+Left) |
 | B | High thrust (Ctrl+Right); on the menus, map, inventory, laboratory and trade screen: Esc |
-| A | Low thrust (Ctrl+Down) |
+| A | Low thrust (Ctrl+Down); on the menus, map, inventory, laboratory and trade screen: mouse click |
 | RT | Shoot (Space) |
 | LT | Enter gate / tower (PgUp) |
 | RB | Enter (choose in menus) |
@@ -132,7 +132,9 @@ of the ini file.
   `sound=speaker`. Screenshots are now called `bladewarNNNN.bmp`. On the
   menus, the map, the inventory, the laboratory and the trade screen the left
   stick now moves the mouse pointer (the right stick still does too); in the
-  world it stays the arrow keys.
+  world it stays the arrow keys. There A clicks too, and Enter and Ctrl act
+  once per press (with `click_once=1`), as the mouse click does: an option
+  no longer flips on and off while the key or button is held.
 
 - **1.2.3** - The music no longer stutters at start-up: the title theme now
   has an OPL3 of its own, played by the audio thread, so that the computer

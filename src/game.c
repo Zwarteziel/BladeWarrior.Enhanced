@@ -245,7 +245,7 @@ static void start(Machine *m, const Config *c) {
     /* Blade Warrior resets the mouse driver after every menu choice */
     m->mouse_keep_on_reset = 1;
     m->mouse_click_once = BC.click_once;
-    if (BC.click_once) { m->key_once[0] = 0x1C; m->key_once[1] = 0x11C; }   /* Enter (and keypad Enter) acts once per press */
+    if (BC.click_once) { m->key_once[0] = 0x1C; m->key_once[1] = 0x11C; }   /* Enter (and keypad Enter) acts once per press; Ctrl too on the menus (frame) */
     if (BC.intro_cycles > 0) { B.intro_ips = BC.intro_cycles / 1000.0; B.intro_phase = 1; m->phase_ips = B.intro_ips; }
     /* the sound: the game's speaker tones on the AdLib (sound=adlib) or on the
      * PC speaker (sound=speaker) */
@@ -393,8 +393,15 @@ static void key_back_click_update(Machine *m) {
     }
 }
 
+static int stick_pointer(Machine *m);
 static void frame(Machine *m) {
     if (m->spk_mode != B.spk_mode_seen) bw_speaker_mode_changed(m);
+    /* on the screens with a pointer Ctrl chooses, on every frame it is down:
+     * there it acts once per press too (in the world it is held for attacks) */
+    if (BC.click_once) {
+        int menu = stick_pointer(m);
+        m->key_once[2] = menu ? 0x1D : 0; m->key_once[3] = menu ? 0x11D : 0;
+    }
     bw_sfx_poll(m);
     bw_music_update(m);
     key_back_click_update(m);
@@ -487,6 +494,14 @@ static int pad(Machine *m, int b, int down) {
         }
         return 1;
     }
+    /* A on the screens with a pointer clicks there (the game would see its
+     * Ctrl + Down as a choice on every frame); in the world it is the attack */
+    static int a_click;
+    if (b == PAD_SOUTH && !host_pad_layer() && (down ? stick_pointer(m) : a_click)) {
+        a_click = down;
+        host_mouse_buttons(down ? 1 : 0);
+        return 1;
+    }
     /* B on the menus, map, inventory, laboratory and trade screen is Esc */
     if (b == PAD_EAST && !host_pad_layer() && (down ? bw_menu_screen() : btn_esc)) {
         if (down) {
@@ -546,7 +561,8 @@ const GameInfo GAME = {
         "; The attacks of the manual: CTRL+UP overhead slash, CTRL+LEFT low slash,\n"
         "; CTRL+RIGHT high thrust, CTRL+DOWN low thrust. B is Esc on the menus, the\n"
         "; map and the inventory. On the menus, the map, the inventory, the\n"
-        "; laboratory and the trade screen the left stick moves the pointer.\n",
+        "; laboratory and the trade screen the left stick moves the pointer and A\n"
+        "; clicks.\n",
     .pad_layer_help = " By default the ten spell\n; slots (F1 - F10) that you fill in the laboratory.",
     .defaults = defaults,
     .start = start,
