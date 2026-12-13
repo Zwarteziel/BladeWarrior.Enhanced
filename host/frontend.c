@@ -257,12 +257,12 @@ static void config_write(const char *path, const Config *c) {
             SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_STICK,
             SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT};
         fprintf(f, "[gamepad]\n"
-            "; The left stick works as the arrow keys; the right stick moves the mouse pointer.\n"
+            "; The left stick works as the arrow keys%s; the right stick moves the mouse pointer.\n"
             "; Values: a key (A-Z, 0-9, F1-F12, UP, DOWN, LEFT, RIGHT, PGUP, PGDN, HOME,\n"
             "; END, ENTER, SPACE, ESC, TAB, BACKSPACE), optionally with CTRL+, ALT+ or\n"
             "; SHIFT+ in front; 'click' (left mouse button at the pointer), 'rclick'\n"
             "; (right mouse button), 'layer' (hold for the second layer of buttons, see\n"
-            "; [gamepad_layer]) or 'none'.\n%s", GAME.pad_help ? GAME.pad_help : "");
+            "; [gamepad_layer]) or 'none'.\n%s", GAME.stick_pointer ? " (on screens with a\n; pointer it moves the pointer)" : "", GAME.pad_help ? GAME.pad_help : "");
         for (size_t i = 0; i < sizeof ord / sizeof ord[0]; i++) {
             int b = ord[i];
             const char *v = b == PB_LT ? c->pad_lt : b == PB_RT ? c->pad_rt : c->pad[b];
@@ -1209,6 +1209,9 @@ static void poll_gamepad_action(App *a, double now_ms) {
      * or pick up), mostly up or down no sideways */
     float x = SDL_GetGamepadAxis(a->pad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f;
     float y = SDL_GetGamepadAxis(a->pad, SDL_GAMEPAD_AXIS_LEFTY) / 32767.0f;
+    /* on a screen with a pointer (GameInfo.stick_pointer) the left stick
+     * moves the pointer, as the right stick always does */
+    int lpointer = GAME.stick_pointer && GAME.stick_pointer(a->m);
     float on = a->cfg.deadzone + 0.1f, off = a->cfg.deadzone;
     int want[4];
     want[0] = x < -(a->stick_keys[0] ? off : on);
@@ -1217,6 +1220,7 @@ static void poll_gamepad_action(App *a, double now_ms) {
     want[3] = y > (a->stick_keys[3] ? off : on);
     if (SDL_fabsf(x) > 2.0f * SDL_fabsf(y)) want[2] = want[3] = 0;
     if (SDL_fabsf(y) > 2.0f * SDL_fabsf(x)) want[0] = want[1] = 0;
+    if (lpointer) want[0] = want[1] = want[2] = want[3] = 0;
     for (int i = 0; i < 4; i++)
         if (want[i] != a->stick_keys[i]) {
             a->stick_keys[i] = want[i];
@@ -1230,15 +1234,20 @@ static void poll_gamepad_action(App *a, double now_ms) {
     if (rd != (a->pad_route[PB_RT] != 0)) pad_button(a, PB_RT, rd);
     /* right stick = mouse pointer: one screen width per second at full
      * deflection, finer near the centre */
-    float rx = SDL_GetGamepadAxis(a->pad, SDL_GAMEPAD_AXIS_RIGHTX) / 32767.0f;
-    float ry = SDL_GetGamepadAxis(a->pad, SDL_GAMEPAD_AXIS_RIGHTY) / 32767.0f;
-    const float dz = 0.15f;
-    float mag = SDL_sqrtf(rx * rx + ry * ry);
-    if (mag > dz) {
-        float k = (mag > 1 ? 1 : mag - dz) / (1 - dz); k *= k;
+    for (int s = 0; s < 2; s++) {
+        float rx, ry;
+        if (s == 0) { rx = SDL_GetGamepadAxis(a->pad, SDL_GAMEPAD_AXIS_RIGHTX) / 32767.0f; ry = SDL_GetGamepadAxis(a->pad, SDL_GAMEPAD_AXIS_RIGHTY) / 32767.0f; }
+        else if (lpointer) { rx = x; ry = y; }
+        else break;
+        const float dz = s == 0 ? 0.15f : (a->cfg.deadzone < 0.15f ? 0.15f : a->cfg.deadzone);
+        float mag = SDL_sqrtf(rx * rx + ry * ry);
+        if (mag <= dz) continue;
+        float k = ((mag > 1 ? 1 : mag) - dz) / (1 - dz); k *= k;
         float sp = 320.0f * a->cfg.pointer_speed * (float)dt;
         a->mouse_fx += rx / mag * k * sp * 2;   /* the driver counts 640 across */
         a->mouse_fy += ry / mag * k * sp;
+    }
+    {
         int dx = (int)a->mouse_fx, dy = (int)a->mouse_fy;
         a->mouse_fx -= dx; a->mouse_fy -= dy;
         if (dx || dy) machine_mouse_move(a->m, dx, dy);
