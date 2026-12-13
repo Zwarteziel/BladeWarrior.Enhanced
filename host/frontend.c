@@ -259,8 +259,8 @@ static void config_write(const char *path, const Config *c) {
         fprintf(f, "[gamepad]\n"
             "; The left stick works as the arrow keys%s; the right stick moves the mouse pointer.\n"
             "; Values: a key (A-Z, 0-9, F1-F12, UP, DOWN, LEFT, RIGHT, PGUP, PGDN, HOME,\n"
-            "; END, ENTER, SPACE, ESC, TAB, BACKSPACE), optionally with CTRL+, ALT+ or\n"
-            "; SHIFT+ in front; 'click' (left mouse button at the pointer), 'rclick'\n"
+            "; END, ENTER, SPACE, ESC, TAB, BACKSPACE, or CTRL, ALT or SHIFT on its own,\n"
+            "; held with what the stick does), optionally with CTRL+, ALT+ or SHIFT+ in front; 'click' (left mouse button at the pointer), 'rclick'\n"
             "; (right mouse button), 'layer' (hold for the second layer of buttons, see\n"
             "; [gamepad_layer]) or 'none'.\n%s", GAME.stick_pointer ? " (on screens with a\n; pointer it moves the pointer)" : "", GAME.pad_help ? GAME.pad_help : "");
         for (size_t i = 0; i < sizeof ord / sizeof ord[0]; i++) {
@@ -487,6 +487,7 @@ static int key_by_name(const char *n) {
         {"UP", 0x148}, {"DOWN", 0x150}, {"LEFT", 0x14B}, {"RIGHT", 0x14D},
         {"PGUP", 0x149}, {"PGDN", 0x151}, {"PAGEUP", 0x149}, {"PAGEDOWN", 0x151}, {"HOME", 0x147}, {"END", 0x14F},
         {"INSERT", 0x152}, {"DELETE", 0x153},
+        {"CTRL", 0x1D}, {"ALT", 0x38}, {"SHIFT", 0x2A},   /* held on their own, e.g. with the stick's arrows */
         {"KP0", 0x52}, {"KP1", 0x4F}, {"KP2", 0x50}, {"KP3", 0x51}, {"KP4", 0x4B}, {"KP5", 0x4C},
         {"KP6", 0x4D}, {"KP7", 0x47}, {"KP8", 0x48}, {"KP9", 0x49}, {"KPPLUS", 0x4E}, {"KPMINUS", 0x4A},
         {"F1", 0x3B}, {"F2", 0x3C}, {"F3", 0x3D}, {"F4", 0x3E}, {"F5", 0x3F}, {"F6", 0x40}, {"F7", 0x41},
