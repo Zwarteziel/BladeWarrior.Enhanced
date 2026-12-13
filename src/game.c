@@ -76,12 +76,11 @@ static void defaults(Config *c) {
     memset(c->pad, 0, sizeof c->pad);
     memset(c->pad_layer, 0, sizeof c->pad_layer);
     /* A is Ctrl: held with a direction of the left stick it gives the attacks
-     * as on the keyboard (Ctrl + Up, Left, Right, Down). Y, X and B also
-     * give three of them on their own, arranged like those cursor keys. */
+     * as on the keyboard (Ctrl + Up, Left, Right, Down) */
     strcpy(c->pad[PAD_SOUTH], "CTRL");
-    strcpy(c->pad[PAD_NORTH], "CTRL+UP");      /* overhead slash */
-    strcpy(c->pad[PAD_WEST], "CTRL+LEFT");     /* low slash */
-    strcpy(c->pad[PAD_EAST], "CTRL+RIGHT");    /* high thrust */
+    strcpy(c->pad[PAD_WEST], "SPACE");         /* shoot (dragon flight) */
+    strcpy(c->pad[PAD_EAST], "M");             /* map (on the menus, map and inventory: Esc) */
+    strcpy(c->pad[PAD_NORTH], "I");            /* inventory */
     strcpy(c->pad[PAD_LB], "layer");
     strcpy(c->pad[PAD_RB], "ENTER");
     strcpy(c->pad_lt, "PGUP");                 /* enter gate / tower */
@@ -511,6 +510,19 @@ static int pad(Machine *m, int b, int down) {
         } else { btn_esc = 0; host_send_key(0x01, 0); }
         return 1;
     }
+    /* a button set to M, I or J goes the way of those keys: on the map and
+     * the inventory back to the world (and on to the other screen), J opens
+     * the journal */
+    static uint32_t taken;   /* buttons whose press was used here: their release too */
+    if (b >= 0 && b < 32) {
+        if (!down && (taken >> b & 1)) { taken &= ~(1u << b); return 1; }
+        Config *c = host_config();
+        if (down && c) {
+            const char *v = host_pad_layer() && c->pad_layer[b][0] ? c->pad_layer[b] : c->pad[b];
+            int sc = !strcmp(v, "M") || !strcmp(v, "m") ? SC_M : !strcmp(v, "I") || !strcmp(v, "i") ? SC_I : !strcmp(v, "J") || !strcmp(v, "j") ? SC_J : 0;
+            if (sc && ((sc == SC_J && bw_journal_open(m)) || key_back_click(m, sc))) { taken |= 1u << b; return 1; }
+        }
+    }
     return 0;
 }
 
@@ -561,7 +573,8 @@ const GameInfo GAME = {
     .pad_help =
         "; The attacks of the manual: CTRL+UP overhead slash, CTRL+LEFT low slash,\n"
         "; CTRL+RIGHT high thrust, CTRL+DOWN low thrust. A=CTRL: hold A and push the\n"
-        "; left stick for these, as on the keyboard. B is Esc on the menus, the\n"
+        "; left stick for these, as on the keyboard. A button set to M, I or J\n"
+        "; works as those keys (on the map and the inventory too). B is Esc on the menus, the\n"
         "; map and the inventory. On the menus, the map, the inventory, the\n"
         "; laboratory and the trade screen the left stick moves the pointer and A\n"
         "; clicks.\n",

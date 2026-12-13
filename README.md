@@ -94,15 +94,14 @@ Added by Blade Warrior Enhanced:
 ## Default gamepad layout
 
 A works as Ctrl: hold it and push the left stick for the four attacks, as on
-the keyboard. Three of them are also on Y, X and B, laid out like the cursor
-keys they are made with.
+the keyboard.
 
 | Gamepad | Game |
 |---|---|
 | Left stick / d-pad | Cursor keys: walk, catch (up), pick up (down). Left stick on the menus, map, inventory, laboratory and trade screen: the mouse pointer |
-| Y | Overhead slash (Ctrl+Up) |
-| X | Low slash (Ctrl+Left) |
-| B | High thrust (Ctrl+Right); on the menus, map, inventory, laboratory and trade screen: Esc |
+| Y | Inventory (I); on the map: straight to the inventory, in the inventory: back to the world |
+| X | Shoot (Space) |
+| B | Map (M); on the menus, map, inventory, laboratory and trade screen: Esc |
 | A | Ctrl: hold A and push the left stick for the attacks, as with Ctrl and the cursor keys (up overhead slash, left low slash, right high thrust, down low thrust); on the menus, map, inventory, laboratory and trade screen: mouse click |
 | RT | Shoot (Space) |
 | LT | Enter gate / tower (PgUp) |
@@ -137,8 +136,10 @@ of the ini file.
   once per press (with `click_once=1`), as the mouse click does: an option
   no longer flips on and off while the key or button is held. A is now Ctrl:
   hold it and push the left stick for the four attacks, as on the keyboard
-  (Y, X and B still give three of them on their own). An older ini keeps its
-  own setting; `a=CTRL` in `[gamepad]` gives the new one.
+  (Y is now the inventory, X Space and B the map; a button set to M, I or J
+  works on the map and the inventory as those keys do). An older ini keeps its
+  own buttons; `a=CTRL`, `x=SPACE`, `b=M` and `y=I` in `[gamepad]` give the
+  new ones.
 
 - **1.2.3** - The music no longer stutters at start-up: the title theme now
   has an OPL3 of its own, played by the audio thread, so that the computer
