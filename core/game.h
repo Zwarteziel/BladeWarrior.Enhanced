@@ -140,6 +140,10 @@ typedef struct GameInfo {
      * title: extra text for the title bar (written into buf, "" = none). */
     int (*key)(struct Machine *m, int sdl, int down, int repeat, int mods);
     int (*pad)(struct Machine *m, int button, int down);
+    /* PAD_ACTION: 1 = the left stick drives the mouse pointer now instead of
+     * being the arrow keys (e.g. on a menu or map with a pointer), asked
+     * for every frame. NULL = always the arrow keys. */
+    int (*stick_pointer)(struct Machine *m);
     int (*paused)(struct Machine *m);
     void (*frame)(struct Machine *m);
     void (*title)(struct Machine *m, char *buf, size_t n);
