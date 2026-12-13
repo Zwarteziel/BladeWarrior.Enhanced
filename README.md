@@ -31,7 +31,8 @@ _Graphics_
 - CRT-shaders from DOSBox Staging 0.83 add a correct look for VGA and EGA 
 
 _Sounds_
-- AdLib sounds have been added, in addition to the original PC-speaker sounds
+- (optional) AdLib sounds have been added, in addition to the original PC-speaker sounds
+- (optional) AdLib music has been added for the main menu; The original game had none. 
 
 _Gameplay_
 - A journal has been added, listing the hints you find and quotes from wizards
