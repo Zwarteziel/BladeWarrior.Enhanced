@@ -132,6 +132,7 @@ int main(int argc, char **argv) {
                 else GAME.ini_read(&c, kv, v);
             }
         }
+        host_cfg = c;   /* what host_config() gives the game profile */
         GAME.start(m, &c);
     }
     Ev ev[512]; int nev = 0;
