@@ -100,12 +100,14 @@ void bw_intro_event(Machine *m, int ev) {
      * the title screen is over, whatever the start-up speed */
     int sets = B.adapter_given ? 1 : 2;   /* without the adapter menu, one mode set less */
     if (!B.menus_patched && B.game_ds) menu_patch(m);   /* the game's data segment is known now */
+    int first = !B.menu_reached && B.mode_sets >= sets;
     if (B.mode_sets >= sets) B.menu_reached = 1;
-    if (B.intro_phase == 1 && B.mode_sets >= sets) {
-        /* the main menu (after the adapter menu) asks for the mouse */
-        bw_end_intro(m);
-        B.main_menu = 1;   /* the first main menu: the music goes on */
-        machine_logf(m, 1, "intro ends (main menu)\n");
+    if (first) {
+        /* the first main menu (after the adapter menu) asks for the mouse:
+         * the music goes on, also when the start-up was skipped (Esc/Start) */
+        if (B.intro_phase == 1) { bw_end_intro(m); machine_logf(m, 1, "intro ends (main menu)\n"); }
+        B.main_menu = 1;
+        bw_music_update(m);
     }
 }
 /* ---- lightning, as in the Amiga version ----
@@ -523,8 +525,10 @@ void bw_palette(Machine *m, uint32_t pal[16], const uint32_t *ci, int W, int H) 
         B.screen = W == 320 && m->vmode == 0x0D && !outside ? screen_recognise(m, start) : SCREEN_OTHER;
         /* back in the world (or another screen) for a second: the menu is
          * over. Not at once: after Esc the world can still show for a few
-         * frames before the game draws its menu */
-        if (B.screen == SCREEN_SCROLL) B.menu_left_us = 0;
+         * frames before the game draws its menu. Only while the main menu is
+         * on: when the intro ends the title screen can still show for a few
+         * frames, and the time before must not count */
+        if (B.screen == SCREEN_SCROLL || !B.main_menu) B.menu_left_us = 0;   /* counts only while the main menu is on */
         else if (!B.menu_left_us) B.menu_left_us = m->time_us;
         else if (m->time_us - B.menu_left_us > 1e6) B.main_menu = 0;
         bw_music_update(m);

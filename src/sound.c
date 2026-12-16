@@ -378,7 +378,8 @@ void bw_set_effects(Machine *m, int on) {
  * audio thread (music.c); here is only decided whether it is wanted. */
 /* start or fade the music as the screen asks (called once per frame) */
 void bw_music_update(Machine *m) {
-    int want = B.music_on && (B.intro_phase == 1 || B.main_menu);
+    /* start-up (also when skipped with Esc/Start: until the first main menu) and main menu */
+    int want = B.music_on && (B.intro_phase == 1 || (B.intro_phase == 2 && !B.menu_reached) || B.main_menu);
     if (want != B.mus_want) { B.mus_want = want; machine_logf(m, 1, want ? "music starts\n" : "music fades\n"); }
 }
 
