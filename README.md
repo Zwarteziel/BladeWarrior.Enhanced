@@ -4,7 +4,7 @@
 
 # Blade Warrior Enhanced
 
-(Version 1.3.0)
+(Version 1.3.1)
 
 In 1991 Image Works and Mirrorsoft released [**Blade Warrior**](https://en.wikipedia.org/wiki/Blade_Warrior), a side-scrolling
 action game that was praised for it's beautiful silhouette-style graphics.

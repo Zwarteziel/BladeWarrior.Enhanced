@@ -2,6 +2,6 @@
  * Windows file properties. */
 #ifndef BWE_VERSION_H
 #define BWE_VERSION_H
-#define APP_VERSION "1.3.0"
-#define APP_VERSION_NUM 1,3,0,0
+#define APP_VERSION "1.3.1"
+#define APP_VERSION_NUM 1,3,1,0
 #endif
