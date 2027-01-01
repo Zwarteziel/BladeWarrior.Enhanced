@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "bw.h"
+#include "bw_menu.h"
 #include "game.h"
 #include "host.h"
 
@@ -232,31 +233,55 @@ static void build_args(const Config *c, int joy, char *out, size_t n) {
 }
 
 /* ------------------------------------------------------------------ start */
-static void start(Machine *m, const Config *c) {
-    memset(&B, 0, sizeof B);
-    B.sky_flash_ci = -1; B.area_cur = -1; B.murk_dist = -1;
+/* the settings that work at once, at the start and after a change in the menu */
+static void settings_apply(Machine *m) {
     B.lightning = BC.lightning;
     B.ltn_pause_lo = BC.ltn_lo * 1000; B.ltn_pause_hi = BC.ltn_hi * 1000; B.ltn_murk = BC.ltn_murk; B.murk_storm = BC.murk_storm;
     B.area_colours = BC.area_colours; memcpy(B.area_of_path, BC.area_of_path, sizeof B.area_of_path);
-    B.amiga_sprites = BC.amiga_sprites;
+    bw_set_amiga_sprites(m, BC.amiga_sprites);
     B.map_log = BC.journal_map;
     B.music_on = BC.music;
+    /* Enter (and keypad Enter) acts once per press; Ctrl too on the menus (frame) */
+    m->mouse_click_once = BC.click_once;
+    m->key_once[0] = BC.click_once ? 0x1C : 0; m->key_once[1] = BC.click_once ? 0x11C : 0;
+    if (!BC.click_once) m->key_once[2] = m->key_once[3] = 0;
+}
+
+static int sound_closed;   /* the program started with sound=off */
+static void start(Machine *m, const Config *c) {
+    memset(&B, 0, sizeof B);
+    B.sky_flash_ci = -1; B.area_cur = -1; B.murk_dist = -1;
+    settings_apply(m);
     /* the adapter on the command line: the game skips its adapter menu */
     const uint8_t *tail = m->mem + ((uint32_t)m->psp_seg << 4) + 0x80;
     for (int i = 1; i <= tail[0] && i < 127; i++) if (tail[i] != ' ') { B.adapter_given = 1; break; }
     /* Blade Warrior resets the mouse driver after every menu choice */
     m->mouse_keep_on_reset = 1;
-    m->mouse_click_once = BC.click_once;
-    if (BC.click_once) { m->key_once[0] = 0x1C; m->key_once[1] = 0x11C; }   /* Enter (and keypad Enter) acts once per press; Ctrl too on the menus (frame) */
     if (BC.intro_cycles > 0) { B.intro_ips = BC.intro_cycles / 1000.0; B.intro_phase = 1; m->phase_ips = B.intro_ips; }
     /* the sound: the game's speaker tones on the AdLib (sound=adlib) or on the
      * PC speaker (sound=speaker) */
+    sound_closed = c->sound == 0;
     if (m->audio_rate > 0) machine_set_speaker_mode(m, c->sound == 3 ? 0 : 1);
     B.adl_instr = BC.instrument;
     B.spk_mode_seen = m->spk_mode;
     if (m->audio_rate > 0) bw_adl_patch(m);
     bw_set_effects(m, BC.effects);
     bw_set_thunder(m, BC.thunder);
+}
+
+/* a setting changed in the settings menu (the game waits while it is open) */
+static void menu_changed(Machine *m, const char *section, const char *key) {
+    if (strcmp(section, "game")) return;
+    settings_apply(m);
+    if (!strcmp(key, "sound") && m->audio_rate > 0) machine_set_speaker_mode(m, host_config()->sound == 3 ? 0 : 1);
+    else if (!strcmp(key, "instrument")) bw_set_instrument(m, BC.instrument);
+    else if (!strcmp(key, "effects")) bw_set_effects(m, BC.effects);
+    else if (!strcmp(key, "thunder")) bw_set_thunder(m, BC.thunder);
+    else if (!strcmp(key, "music")) { bw_music_line(m); bw_music_update(m); }
+}
+static const char *menu_note(const char *section, const char *key, const char *value) {
+    if (sound_closed && !strcmp(section, "game") && !strcmp(key, "sound") && strcmp(value, "off")) return "after a restart";
+    return NULL;
 }
 
 /* ------------------------------------------------------------------ hooks */
@@ -321,7 +346,8 @@ static void title(Machine *m, char *buf, size_t n) {
 }
 
 /* the places visited, kept per save game in mapped.log (so that the save
- * games stay as the game makes them) */
+ * games stay as the game makes them). They are read with journal_map=off
+ * too, so that it can be switched on at any time without losing any. */
 static int log_get(const char *section, const char *key, char *out, size_t outsz) {
     char path[1300]; host_path("mapped.log", path, sizeof path);
     FILE *f = fopen(path, "r");
@@ -342,7 +368,7 @@ static int log_get(const char *section, const char *key, char *out, size_t outsz
 }
 static void map_log_update(void) {
     if (!B.gam_event) return;
-    if (!B.map_log) { B.gam_event = 0; return; }
+    if (B.gam_event == 1 && !B.map_log) { B.gam_event = 0; return; }
     if (B.gam_event == 1) {
         char hex[80]; for (int i = 0; i < 16; i++) snprintf(hex + i * 4, 5, "%04x", B.visited[i]);
         host_ini_set_file("mapped.log", "mapped", B.gam_name, hex);
@@ -581,6 +607,12 @@ const GameInfo GAME = {
         "; laboratory and the trade screen the left stick moves the pointer and A\n"
         "; clicks.\n",
     .pad_layer_help = " By default the ten spell\n; slots (F1 - F10) that you fill in the laboratory.",
+    .menu = bw_menu,
+    .menu_theme = "ice",
+    .menu_custom = bw_menu_custom,
+    .menu_actions = bw_menu_actions,
+    .menu_changed = menu_changed,
+    .menu_note = menu_note,
     .defaults = defaults,
     .start = start,
     .monitor_ega = monitor_ega,

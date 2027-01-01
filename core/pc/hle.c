@@ -296,6 +296,9 @@ static int file_open(Machine *m, const char *path, int mode, int create, int exc
     }
     char host[1400]; int exists;
     if (dos_host_path(m, canon, host, sizeof host, &exists)) return -3;
+#ifdef CORE_DIAG_TIMING
+    machine_logf(m, 0, "diag: open %s\n", canon);
+#endif
     FILE *fp; int cow = 0;
     if (!create) {
         if (!exists) { machine_logf(m, 1, "open '%s' -> not found\n", path); return -2; }
@@ -320,7 +323,11 @@ static int file_open(Machine *m, const char *path, int mode, int create, int exc
 static void file_close(Machine *m, int h) {
     DosFile *f = &m->files[h];
     if (!f->used) return;
-    if (--f->refs <= 0) { if (f->f) fclose(f->f); memset(f, 0, sizeof *f); }
+    if (--f->refs <= 0) {
+        if (f->f) fclose(f->f);
+        if (GAME.file_event && !f->device) GAME.file_event(m, FILE_CLOSED, f->dosname, f->nread, f->nwritten);
+        memset(f, 0, sizeof *f);
+    }
 }
 
 /* handles 0-4 are the standard devices */
@@ -556,7 +563,15 @@ static void int10(Machine *m) {
     case 0x01: break;
     case 0x02: wr8(m, 0x40, 0x50, DLr); wr8(m, 0x40, 0x51, DHr); break;
     case 0x03: setDL(c, rd8(m, 0x40, 0x50)); setDH(c, rd8(m, 0x40, 0x51)); CPU_W(c, CX) = 0x0607; break;
-    case 0x05: break;
+    case 0x05: {   /* select the display page: mode 0Dh has eight pages of 2000h bytes (Shadow Sorcerer) */
+        uint16_t size = m->vmode == 0x0D ? 0x2000 : m->vmode == 0x0E ? 0x4000 : m->vmode == 0x10 ? 0x8000 : m->vmode < 4 ? 0x1000 : 0;
+        if (AL < 8 && size) {
+            uint16_t st = (uint16_t)(AL * size / (m->vmode < 4 ? 2 : 1));
+            m->crtc[0x0C] = (uint8_t)(st >> 8); m->crtc[0x0D] = (uint8_t)st;
+            wr8(m, 0x40, 0x62, AL); wr16(m, 0x40, 0x4E, (uint16_t)(AL * size));
+        }
+        break;
+    }
     case 0x06: case 0x07: {
         if (m->vmode < 4) {
             int lines = AL, top = CHr, left = CLr, bot = DHr, right = DLr; uint8_t attr = BHr;
@@ -657,7 +672,7 @@ static void int16(Machine *m) {
     uint16_t head = rd16(m, 0x40, 0x1A), tail = rd16(m, 0x40, 0x1C);
     switch (AHr) {
     case 0x00: case 0x10: {
-        if (head == tail) { block_retry(m); return; }
+        if (head == tail) { m->kb_wait_us = m->time_us; block_retry(m); return; }
         uint16_t k = rd16(m, 0x40, head);
         head = (uint16_t)(head + 2); if (head >= 0x3E) head = 0x1E;
         wr16(m, 0x40, 0x1A, head);
@@ -711,9 +726,18 @@ static void int33(Machine *m) {
     case 0x06: { int b = R(BX) & 3; R(AX) = (uint16_t)m->mouse_buttons; R(BX) = (uint16_t)m->mouse_rel_cnt[b]; R(CX) = (uint16_t)m->mouse_rel_x[b]; R(DX) = (uint16_t)m->mouse_rel_y[b]; m->mouse_rel_cnt[b] = 0; break; }
     case 0x07: m->mouse_minx = (int16_t)R(CX); m->mouse_maxx = (int16_t)R(DX); if (m->mouse_minx > m->mouse_maxx) { int t = m->mouse_minx; m->mouse_minx = m->mouse_maxx; m->mouse_maxx = t; } break;
     case 0x08: m->mouse_miny = (int16_t)R(CX); m->mouse_maxy = (int16_t)R(DX); if (m->mouse_miny > m->mouse_maxy) { int t = m->mouse_miny; m->mouse_miny = m->mouse_maxy; m->mouse_maxy = t; } break;
-    case 0x0B: R(CX) = (uint16_t)m->mouse_mickey_x; R(DX) = (uint16_t)m->mouse_mickey_y; m->mouse_mickey_x = m->mouse_mickey_y = 0; break;
+    case 0x0B:
+        R(CX) = (uint16_t)m->mouse_mickey_x; R(DX) = (uint16_t)m->mouse_mickey_y; m->mouse_mickey_x = m->mouse_mickey_y = 0;
+        if (m->mouse_screen && m->mouse_resync == 2) {   /* now from the corner to the position */
+            m->mouse_resync = 0;
+            m->mouse_mickey_x = m->mouse_gx; m->mouse_mickey_y = m->mouse_gy;
+            m->mouse_cb_cond |= 1; m->mouse_cb_pending = 1;
+        }
+        break;
     case 0x0C:   /* event handler: CX = mask, ES:DX = handler */
         m->mouse_cb_mask = R(CX); m->mouse_cb_seg = c->s[ES]; m->mouse_cb_off = R(DX);
+        /* mouse_screen: the game's pointer is first driven to the corner, then to the position */
+        if (m->mouse_screen && (R(CX) & 1)) { m->mouse_resync = 1; m->mouse_cb_cond |= 1; m->mouse_cb_pending = 1; }
         rom_w16(m, 0xF0000 + MOUSE_PTR, R(DX)); rom_w16(m, 0xF0000 + MOUSE_PTR + 2, c->s[ES]);
         machine_logf(m, 1, "mouse: event handler %04X:%04X mask %04X\n", c->s[ES], R(DX), R(CX));
         break;
@@ -740,6 +764,29 @@ static void mouse_cb_enter(Machine *m) {
     R(AX) = cond; R(BX) = (uint16_t)m->mouse_buttons;
     R(CX) = (uint16_t)m->mouse_x; R(DX) = (uint16_t)m->mouse_y;
     R(SI) = (uint16_t)m->mouse_mickey_x; R(DI) = (uint16_t)m->mouse_mickey_y;
+    if (m->mouse_screen) {
+        /* BloodNet's mouse code (the same in all its programs, and in Shadow
+         * Sorcerer) moves its own pointer by the mickeys and sometimes places
+         * it itself. When that code is recognised, the mickeys are the
+         * distance from the game's pointer to the Windows pointer, so the two
+         * always stay together. */
+        int16_t mx = (int16_t)m->mouse_mickey_x, my = (int16_t)m->mouse_mickey_y;
+        uint32_t h = ((uint32_t)m->mouse_cb_seg << 4) + m->mouse_cb_off;
+        const uint8_t *p = m->mem + h;
+        if (h + 0x30 < 0xA0000 && p[0x08] == 0xB8 && p[0x0B] == 0x8E && p[0x0C] == 0xD8 && p[0x24] == 0x9A) {
+            uint16_t ds = (uint16_t)(p[0x09] | (p[0x0A] << 8));
+            uint32_t t = ((uint32_t)(p[0x27] | (p[0x28] << 8)) << 4) + (uint32_t)(p[0x25] | (p[0x26] << 8));
+            const uint8_t *q = m->mem + t;
+            if (t + 8 < 0xA0000 && q[0] == 0x03 && q[1] == 0x06 && q[4] == 0x03 && q[5] == 0x16) {
+                uint16_t vy = (uint16_t)(q[2] | (q[3] << 8)), vx = (uint16_t)(q[6] | (q[7] << 8));
+                int16_t gy = (int16_t)rd16(m, ds, vy), gx = (int16_t)rd16(m, ds, vx);
+                mx = (int16_t)(m->mouse_gx - gx); my = (int16_t)(m->mouse_gy - gy);
+                m->mouse_resync = 0;
+            }
+        }
+        if (m->mouse_resync == 1) { mx = my = -2000; m->mouse_resync = 2; }
+        R(SI) = (uint16_t)mx; R(DI) = (uint16_t)my;
+    }
     if (GAME.mouse_cb_regs) GAME.mouse_cb_regs(m);
     machine_logf(m, 2, "mouse handler %04X:%04X cond %02X at %d,%d buttons %d\n", m->mouse_cb_seg, m->mouse_cb_off, cond, m->mouse_x, m->mouse_y, m->mouse_buttons);
 }
@@ -826,6 +873,58 @@ static int find_next(Machine *m) {
     }
     for (int i = 0; i < n; i++) free(names[i]);
     return rc;
+}
+
+/* INT 21h/11h and 12h: find a file with an FCB (DOS 1), also an extended one.
+ * The result is an unopened FCB in the DTA: the drive, the name and the rest
+ * of the directory entry. Knights of the Sky checks this way that the right
+ * diskette is in the drive (every program of it, before a file is opened).
+ * The find-first/next state of 4Eh/4Fh stays as it is; the place in a search
+ * that 12h goes on with is kept in the FCB's reserved bytes, as DOS does. */
+static int fcb_find(Machine *m, int next) {
+    uint16_t s = m->cpu.s[DS], o = CPU_W(&m->cpu, DX), ds = m->dta_seg, dd = m->dta_off;
+    int ext = rd8(m, s, o) == 0xFF;
+    uint8_t attr = ext ? rd8(m, s, (uint16_t)(o + 6)) : 0;
+    if (ext) o = (uint16_t)(o + 7);
+    int drive = rd8(m, s, o); drive = drive ? drive - 1 : m->cur_drive;
+    if (!drive_ok(m, drive) || attr == 0x08) return 18;   /* (no volume labels) */
+    char pat[16]; int n = 0;
+    for (int i = 1; i <= 11; i++) {
+        uint8_t ch = rd8(m, s, (uint16_t)(o + i));
+        if (i == 9) pat[n++] = '.';
+        if (ch != ' ') pat[n++] = (char)toupper(ch);
+    }
+    if (pat[n - 1] == '.') n--;
+    pat[n] = 0;
+    char sp[sizeof m->find_pattern], sd[sizeof m->find_dir]; uint8_t dta[43];
+    int sdr = m->find_drive, si = m->find_index; uint8_t sa = m->find_attr;
+    memcpy(sp, m->find_pattern, sizeof sp); memcpy(sd, m->find_dir, sizeof sd);
+    for (int i = 0; i < 43; i++) dta[i] = rd8(m, ds, (uint16_t)(dd + i));
+    m->find_drive = drive;   /* the current directory of that drive */
+    snprintf(m->find_dir, sizeof m->find_dir, "%s", m->cwd[drive]);
+    snprintf(m->find_pattern, sizeof m->find_pattern, "%s", pat);
+    m->find_attr = attr;
+    m->find_index = next ? rd16(m, s, (uint16_t)(o + 0x18)) : 0;
+    int rc = find_next(m);
+    char name[14] = ""; uint8_t e[32] = {0};
+    if (!rc) {
+        for (int i = 0; i < 13; i++) name[i] = (char)rd8(m, ds, (uint16_t)(dd + 0x1E + i));
+        memset(e, ' ', 11);
+        for (int i = 0, k = 0; name[i]; i++) { if (name[i] == '.') k = 8; else if (k < 11) e[k++] = (uint8_t)name[i]; }
+        e[11] = rd8(m, ds, (uint16_t)(dd + 0x15));
+        for (int i = 0; i < 4; i++) e[0x16 + i] = rd8(m, ds, (uint16_t)(dd + 0x16 + i));   /* time, date */
+        for (int i = 0; i < 4; i++) e[0x1C + i] = rd8(m, ds, (uint16_t)(dd + 0x1A + i));   /* size */
+        wr16(m, s, (uint16_t)(o + 0x18), (uint16_t)m->find_index);
+    }
+    for (int i = 0; i < 43; i++) wr8(m, ds, (uint16_t)(dd + i), dta[i]);
+    memcpy(m->find_pattern, sp, sizeof sp); memcpy(m->find_dir, sd, sizeof sd);
+    m->find_drive = sdr; m->find_index = si; m->find_attr = sa;
+    machine_logf(m, 2, "FCB find %c:%s -> %s\n", 'A' + drive, pat, rc ? "no" : name);
+    if (rc) return rc;
+    if (ext) { wr8(m, ds, dd, 0xFF); for (int i = 1; i < 6; i++) wr8(m, ds, (uint16_t)(dd + i), 0); wr8(m, ds, (uint16_t)(dd + 6), attr); dd = (uint16_t)(dd + 7); }
+    wr8(m, ds, dd, (uint8_t)(drive + 1));
+    for (int i = 0; i < 32; i++) wr8(m, ds, (uint16_t)(dd + 1 + i), e[i]);
+    return 0;
 }
 
 /* DOS character input: extended keys (arrows, F-keys) are returned as a 0
@@ -996,6 +1095,7 @@ static uint16_t create_process(Machine *m, const char *path, const uint8_t *cmdt
         machine_logf(m, 0, "loaded %s: PSP %04X (COM), block %04X paras\n", full, psp, blk);
     }
     free(data);
+    if (GAME.program_loaded) { GAME.program_loaded(m, b, (uint16_t)(psp + 0x10)); m->cpu.stop = 1; }   /* its hooks from the next instruction on */
     c->s[DS] = c->s[ES] = psp;
     CPU_W(c, AX) = 0; CPU_W(c, BX) = 0; CPU_W(c, CX) = 0xFF; CPU_W(c, DX) = psp;
     CPU_W(c, BP) = 0x091C; CPU_W(c, SI) = c->ip; CPU_W(c, DI) = CPU_W(c, SP);
@@ -1098,7 +1198,7 @@ static void int21(Machine *m) {
     switch (ah) {
     case 0x01: case 0x07: case 0x08: {
         int ch = dos_getch(m);
-        if (ch < 0) { block_retry(m); return; }
+        if (ch < 0) { m->kb_wait_us = m->time_us; block_retry(m); return; }
         setAL(c, (uint8_t)ch);
         break;
     }
@@ -1132,6 +1232,7 @@ static void int21(Machine *m) {
         break;
     }
     case 0x0D: break;
+    case 0x11: case 0x12: setAL(c, fcb_find(m, ah == 0x12) ? 0xFF : 0); break;
     case 0x0E: if (drive_ok(m, DLr)) m->cur_drive = DLr; setAL(c, 26); break;
     case 0x19: setAL(c, (uint8_t)m->cur_drive); break;
     case 0x1B: case 0x1C: /* allocation info: 4 sectors/cluster, 512 bytes, plenty of clusters */
@@ -1248,6 +1349,7 @@ static void int21(Machine *m) {
         for (uint32_t i = 0; i < got; i++) wr8(m, c->s[DS], (uint16_t)(R(DX) + i), buf[i]);
         machine_logf(m, 2, "read h%d %u -> %u\n", h, n, (unsigned)got);
         R(AX) = (uint16_t)got;
+        f->nread += got;
         if (GAME.file_event) GAME.file_event(m, FILE_READ, f->dosname, n, (unsigned)got);
         break;
     }
@@ -1280,6 +1382,7 @@ static void int21(Machine *m) {
         size_t put = fwrite(buf, 1, n, f->f);
         fflush(f->f);
         R(AX) = (uint16_t)put;
+        f->nwritten += (uint32_t)put;
         if (GAME.file_event) GAME.file_event(m, FILE_WRITTEN, f->dosname, n, (unsigned)put);
         break;
     }
@@ -1535,6 +1638,7 @@ static void int1a(Machine *m) {
 static void hle_dispatch(void *host, CPU *c, uint8_t num) {
     Machine *m = host;
     m->int_count[num]++;
+    if (num >= 0xE0 && num < 0xF0 && GAME.trap) { GAME.trap(m, num - 0xE0); return; }
     uint16_t ax = R(AX);
     switch (num) {
     case 0x08: { /* BIOS timer tick */

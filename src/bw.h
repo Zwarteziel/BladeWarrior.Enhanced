@@ -44,8 +44,8 @@ typedef struct {
     int murk_dist; double murk_check_t; int ltn_bursts;
     /* colours */
     int area_colours; int area_of_path[16];
-    int amiga_sprites; uint32_t sheet_addr; int sheet_scan; uint8_t mandrake_done[4 * 160];
-    uint32_t spikes_addr; int spikes_scan; uint8_t spikes_done[8 * 61];
+    int amiga_sprites; uint32_t sheet_addr; int sheet_scan; uint8_t mandrake_done[4 * 160], mandrake_orig[4 * 160];
+    uint32_t spikes_addr; int spikes_scan; uint8_t spikes_done[8 * 61], spikes_orig[8 * 61];
     int hades_visible, murk_storm;
     int area_cur, area_from; double area_t0; float area_mix[4][3];
     uint8_t *screen_img[8]; int screen_planes[8]; int screen_tried, screen, screen_pic;
@@ -88,10 +88,12 @@ extern const struct GameAudio bw_music_audio;
 /* world.c */
 void bw_intro_event(Machine *m, int ev);   /* 0 = video mode set, 1 = mouse call */
 void bw_end_intro(Machine *m);
+void bw_music_line(Machine *m);            /* Music in the Options menu of the game */
 void bw_menu_hook(Machine *m, int k);
 void bw_palette(Machine *m, uint32_t pal[16], const uint32_t *ci, int w, int h);
 int bw_position(Machine *m, int *path, int *place, int *murk_path, int *murk_place, int *murk_dist);
 int bw_menu_screen(void);
+void bw_set_amiga_sprites(Machine *m, int on);
 uint32_t bw_area_rgb(Machine *m, int path, int slot);
 uint8_t *bw_pol_block(Machine *m, const char *dospath, int index, size_t want);
 

@@ -6,7 +6,7 @@ RC=${RC:-x86_64-w64-mingw32-windres}
 SDL=${SDL:-/opt/sdl3-win}
 C=core
 . $C/core.sh   # CORE_INC, CORE_SRC, CORE_HEADLESS_SRC
-GAME_SRC="src/game.c src/sound.c src/world.c src/journal.c src/music.c"
+GAME_SRC="src/game.c src/sound.c src/world.c src/journal.c src/music.c src/menu.c"
 mkdir -p build/win
 $RC -I src src/bwe.rc -O coff -o build/win/bwe_res.o
 $CC -O2 -std=gnu11 -Wall -Wno-unused-function -Wno-misleading-indentation -Wno-parentheses -Wno-format-truncation \
@@ -17,4 +17,4 @@ $CC -O2 -std=gnu11 -Wall -Wno-unused-function -Wno-misleading-indentation -Wno-p
 x86_64-w64-mingw32-strip build/win/BladeWarrior-Enhanced.exe
 echo "built build/win/BladeWarrior-Enhanced.exe"
 # test runner without a window (Linux): build/headless <gamedir> <ms> <script> [loglevel] [args]
-cc -O2 -std=gnu11 -w $CORE_INC -Isrc -o build/headless $CORE_HEADLESS_SRC $GAME_SRC -lm && echo "built build/headless"
+cc -O2 -std=gnu11 -w $CORE_INC -Isrc -o build/headless $CORE_HEADLESS_SRC $GAME_SRC -lm -lpthread && echo "built build/headless"

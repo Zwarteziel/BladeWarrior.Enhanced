@@ -18,7 +18,8 @@
  * text "Insufficient memory for smooth scrolling", which never shows with
  * enough memory) with the Music line at DS:2A70, and a hook after the menu
  * call turns the choice back into the game's own numbers. */
-static void music_line(Machine *m) {
+void bw_music_line(Machine *m) {
+    if (!B.opt_ds) return;   /* the menus are not there yet */
     uint8_t *d = m->mem + ((uint32_t)B.opt_ds << 4);
     snprintf((char *)d + 0x2A70, 16, "%-7s%8s", "Music", B.music_on ? "Enabled" : "Disabled");
 }
@@ -30,7 +31,7 @@ void bw_menu_hook(Machine *m, int k) {
     uint16_t ax = c->r[AX];
     if (ax == 1) {                                      /* Music: toggle, show the menu again */
         B.music_on = !B.music_on; B.music_changed = 1;
-        music_line(m);
+        bw_music_line(m);
         bw_music_update(m);
         c->r[SP] += 0x0C;                               /* the add sp,0Ch the jump skips */
         c->ip = (uint16_t)(c->ip - 0xC2);               /* 5BE6 -> 5B24: draw the menu again */
@@ -60,7 +61,7 @@ static void menu_patch(Machine *m) {
     }
     d[0x6410] = 0;   /* speed: Fast (one retrace per frame) */
     d[0x640D] = 0;   /* scrolling: Smooth */
-    music_line(m);
+    bw_music_line(m);
     m->mem[aop + 2] = 0x54; m->mem[aop + 3] = 0x2A;     /* mov ax,2A54 */
     m->cpu.hook_lin[HOOK_MAIN_MENU] = amm + 10;         /* the call of the main menu */
     m->cpu.hook_lin[HOOK_OPTIONS] = aop + 18;           /* after the Options menu call (add sp,0Ch) */
@@ -263,6 +264,7 @@ static void spikes_fix(Machine *m) {
     }
     uint8_t *f6 = mem + a + 4 + 6 * FR;
     if (!memcmp(f6, B.spikes_done, FR)) return;   /* already moved */
+    memcpy(B.spikes_orig, f6, FR);
     memmove(f6 + 3 * BPR, f6, (H - 3) * BPR);
     memset(f6, 0, 3 * BPR);
     memcpy(B.spikes_done, f6, FR);
@@ -290,6 +292,7 @@ static void amiga_sprites(Machine *m) {
      * the sheet: what is there differs from what was written last time */
     uint8_t *spr = mem + a + 4 + 17 * 160;
     if (!memcmp(spr, B.mandrake_done, sizeof B.mandrake_done)) return;
+    memcpy(B.mandrake_orig, spr, sizeof B.mandrake_orig);
     for (int sp = 0; sp < 4; sp++) {
         uint8_t *s = spr + sp * 160;
         for (int i = 0; i < 32; i++) {
@@ -303,6 +306,20 @@ static void amiga_sprites(Machine *m) {
         }
     }
     memcpy(B.mandrake_done, spr, sizeof B.mandrake_done);
+}
+
+/* on or off; off puts the game's own pictures back where they were changed */
+void bw_set_amiga_sprites(Machine *m, int on) {
+    B.amiga_sprites = on;
+    if (on) return;
+    if (B.spikes_addr) {
+        uint8_t *f6 = m->mem + B.spikes_addr + 4 + 6 * sizeof B.spikes_done;
+        if (!memcmp(f6, B.spikes_done, sizeof B.spikes_done)) memcpy(f6, B.spikes_orig, sizeof B.spikes_orig);
+    }
+    if (B.sheet_addr) {
+        uint8_t *spr = m->mem + B.sheet_addr + 4 + 17 * 160;
+        if (!memcmp(spr, B.mandrake_done, sizeof B.mandrake_done)) memcpy(spr, B.mandrake_orig, sizeof B.mandrake_orig);
+    }
 }
 
 /* Murk's hell as on the Amiga (VGA, with area colours on). In VGA the game

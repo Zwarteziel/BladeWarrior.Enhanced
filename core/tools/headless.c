@@ -34,6 +34,7 @@ Config *host_config(void) { return &host_cfg; }
 void host_title(void) {}
 void host_mouse_buttons(int buttons) { if (host_m) machine_mouse_buttons(host_m, buttons); }
 int host_pad_layer(void) { return 0; }
+void host_warp_pointer(double fx, double fy) { (void)fx; (void)fy; }
 void host_toggle_monitor(void) {}
 void host_path(const char *name, char *out, size_t n) { snprintf(out, n, "%s", name); }
 void host_ini_set_file(const char *name, const char *section, const char *key, const char *value) { (void)name; (void)section; (void)key; (void)value; }
@@ -43,6 +44,20 @@ void host_ini_set_file(const char *name, const char *section, const char *key, c
 #include <time.h>
 
 typedef struct { double t; char cmd[16]; char arg[128]; } Ev;
+
+/* LWAC_SET: the game's settings, as GameInfo.ini_read reads them */
+static void apply_set(Config *c) {
+    if (!getenv("LWAC_SET") || !GAME.ini_read) return;
+    char buf[512]; snprintf(buf, sizeof buf, "%s", getenv("LWAC_SET"));
+    char *save = NULL;   /* not strtok: ini_read may use it */
+    for (char *kv = strtok_r(buf, ";", &save); kv; kv = strtok_r(NULL, ";", &save)) {
+        char *eq = strchr(kv, '='); if (!eq) continue;
+        *eq = 0;
+        const char *v = eq + 1;
+        if (!strcmp(kv, "sound")) c->sound = !strcmp(v, "speaker") || !strcmp(v, "pcspeaker") ? 3 : !strcmp(v, "sb") ? 2 : !strcmp(v, "off") || !strcmp(v, "0") ? 0 : 1;
+        else GAME.ini_read(c, kv, v);
+    }
+}
 
 static int ascii_to_scan(char ch, int *shift) {
     static const char *row = "\x1b" "1234567890-=\b\tqwertyuiop[]\r\0asdfghjkl;'`\0\\zxcvbnm,./";
@@ -85,6 +100,7 @@ static void hshot(Machine *m, const char *arg) {
     free(buf);
 }
 
+static double point_x, point_y;
 int main(int argc, char **argv) {
     if (argc < 4) { fprintf(stderr, "usage\n"); return 1; }
     /* args: as given, otherwise what the game builds from its default settings */
@@ -92,7 +108,9 @@ int main(int argc, char **argv) {
     if (argc <= 5 && GAME.build_args) {
         static Config c;
         c.sound = 1; c.detail = 5; c.joystick = 1;
+        snprintf(c.gamedir, sizeof c.gamedir, "%s", argv[1]);
         if (GAME.defaults) GAME.defaults(&c);
+        apply_set(&c);
         GAME.build_args(&c, 1, dargs, sizeof dargs);
     }
     const char *args = argc > 5 ? argv[5] : dargs;
@@ -122,23 +140,14 @@ int main(int argc, char **argv) {
         static Config c;
         c.sound = 1; c.detail = 5; c.joystick = 1; c.mips = m->ips; c.frame_rate = GAME.default_fps; c.volume = 100;
         if (GAME.defaults) GAME.defaults(&c);
-        if (getenv("LWAC_SET") && GAME.ini_read) {
-            char buf[512]; snprintf(buf, sizeof buf, "%s", getenv("LWAC_SET"));
-            for (char *kv = strtok(buf, ";"); kv; kv = strtok(NULL, ";")) {
-                char *eq = strchr(kv, '='); if (!eq) continue;
-                *eq = 0;
-                const char *v = eq + 1;
-                if (!strcmp(kv, "sound")) c.sound = !strcmp(v, "speaker") || !strcmp(v, "pcspeaker") ? 3 : !strcmp(v, "sb") ? 2 : !strcmp(v, "off") || !strcmp(v, "0") ? 0 : 1;
-                else GAME.ini_read(&c, kv, v);
-            }
-        }
+        apply_set(&c);
         host_cfg = c;   /* what host_config() gives the game profile */
         GAME.start(m, &c);
     }
-    Ev ev[512]; int nev = 0;
+    static Ev ev[8192]; int nev = 0;
     FILE *sf = fopen(argv[3], "r");
     char line[256];
-    while (sf && fgets(line, sizeof line, sf) && nev < 512) {
+    while (sf && fgets(line, sizeof line, sf) && nev < 8192) {
         if (line[0] == '#' || line[0] == '\n') continue;
         Ev *e = &ev[nev];
         e->arg[0] = 0;
@@ -160,6 +169,10 @@ int main(int argc, char **argv) {
             else if (!strcmp(e->cmd, "hshot")) hshot(m, e->arg);
             else if (!strcmp(e->cmd, "hsrc")) machine_set_hires_sources(m, atoi(e->arg));
             else if (!strcmp(e->cmd, "hhold")) m->hires_hold = atoi(e->arg);
+            else if (!strcmp(e->cmd, "dots")) m->ground_dots = atoi(e->arg);
+            else if (!strcmp(e->cmd, "dotsrandom")) m->dots_random = atoi(e->arg);
+            else if (!strcmp(e->cmd, "dotsspacing")) m->dots_spacing = atoi(e->arg);
+            else if (!strcmp(e->cmd, "dotsnosea")) m->dots_no_sea = atoi(e->arg);
             else if (!strcmp(e->cmd, "fps")) {
                 /* sample the framebuffer every 2 ms for N ms and count changes */
                 double dur = atof(e->arg); uint32_t last = 0; int changes = 0; uint32_t b0 = m->cpu.vram_blits, by0 = m->cpu.vram_bytes;
@@ -206,7 +219,7 @@ int main(int argc, char **argv) {
                     machine_run(m, 60000); t += 120;
                 }
             } else if (!strcmp(e->cmd, "mouse")) {
-                double x, y; sscanf(e->arg, "%lf %lf", &x, &y); machine_mouse_abs(m, x, y);
+                double x, y; sscanf(e->arg, "%lf %lf", &x, &y); if (GAME.mouse_menu && GAME.mouse_menu(m)) { point_x = x; point_y = y; GAME.mouse_at(m, x, y, 0); } else machine_mouse_abs(m, x, y);
             } else if (!strcmp(e->cmd, "gkey") && GAME.key) {
                 int sc = 0, mods = 0; sscanf(e->arg, "%d %x", &sc, &mods);
                 GAME.key(m, sc, 1, 0, mods); machine_run(m, 80000); t += 80; GAME.key(m, sc, 0, 0, mods);
@@ -218,7 +231,7 @@ int main(int argc, char **argv) {
             } else if (!strcmp(e->cmd, "click")) {
                 int b = atoi(e->arg); machine_mouse_buttons(m, b); machine_run(m, 100000); t += 100; machine_mouse_buttons(m, 0);
             } else if (!strcmp(e->cmd, "mbtn")) {
-                machine_mouse_buttons(m, atoi(e->arg));
+                if (GAME.mouse_menu && GAME.mouse_menu(m)) GAME.mouse_at(m, point_x, point_y, atoi(e->arg)); else machine_mouse_buttons(m, atoi(e->arg));
             } else if (!strcmp(e->cmd, "rel")) {
                 int dx, dy; sscanf(e->arg, "%d %d", &dx, &dy); machine_mouse_move(m, dx, dy);
             } else if (!strcmp(e->cmd, "dump")) {

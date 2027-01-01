@@ -4,7 +4,7 @@
 
 # Blade Warrior Enhanced
 
-(Version 1.3.1)
+(Version 1.3.2)
 
 In 1991 Image Works and Mirrorsoft released [**Blade Warrior**](https://en.wikipedia.org/wiki/Blade_Warrior), a side-scrolling
 action game that was praised for it's beautiful silhouette-style graphics.
@@ -41,7 +41,10 @@ _Gameplay_
 - Lightning and thunder intensify as Murk draws near
 - You can now play the game with a modern controller
 
-All these changes can be turned on or off using the .ini file or with hotkeys.
+_Settings menu_
+- Ctrl+M opens a menu in the style of a DOS text screen with nearly all settings, each with a short explanation; the game waits while it is open. With a gamepad: press both sticks in. Its colours are ice blue; amber, green, white or your own colours are there too.
+
+All these changes can be turned on or off in the settings menu (Ctrl+M), in the .ini file or with hotkeys.
 
 ##
 
@@ -55,7 +58,8 @@ All these changes can be turned on or off using the .ini file or with hotkeys.
 2. Start `BladeWarrior-Enhanced.exe`.
 
 On first start the program writes `bladewar-enhanced.ini` next to the exe. All
-settings are in that file, each with a short explanation. 
+settings are in that file, each with a short explanation. Most of them are also
+in the settings menu (Ctrl+M).
 Saved games (`*.gam`) are written to the game folder, as in the original.
 
 ## Keys
@@ -80,6 +84,7 @@ Added by Blade Warrior Enhanced:
 
 | Key | Action |
 |---|---|
+| Ctrl+M | Settings menu; the game waits (gamepad: press both sticks in) |
 | Alt+Enter or F11 | Full screen on/off |
 | F12 | Screenshot (`bladewarNNNN.bmp`) |
 | Ctrl+F11 / Ctrl+F12 | Slower / faster: frame rate -1 / +1 (saved in the ini file; with `frame_rate=0` the CPU speed, `mips`) |
@@ -115,18 +120,19 @@ the keyboard.
 | **LB held** + d-pad up / left / right / down | Spells F5 / F6 / F7 / F8 |
 | **LB held** + RB / RT | Spells F9 / F10 |
 
-Every button can be changed in the `[gamepad]` and `[gamepad_layer]` sections
+Every button can be changed in the settings menu (Ctrl+M, tab Input), or in the `[gamepad]` and `[gamepad_layer]` sections
 of the ini file.
 
 ## Building from source
 
 The Windows build is cross-compiled on Linux with mingw-w64 and a static SDL3
-3.2 (see `build.sh`). The emulator core is in `core/`, a copy of
+3.4 (see `build.sh`). The emulator core is in `core/`, a copy of
 [ZWZ.DOS.Enhanced.Core](https://github.com/Zwarteziel/ZWZ.DOS.Enhanced.Core)
 kept with `git subtree` (`git subtree pull --prefix=core
 https://github.com/Zwarteziel/ZWZ.DOS.Enhanced.Core.git main --squash`). The
 game code is in `src/`: `game.c` (settings, keys, gamepad, the hooks into the
-core), `sound.c`, `world.c`, `journal.c` and `music.c`. `build.sh` also
+core), `sound.c`, `world.c`, `journal.c`, `music.c` and `menu.c` (the game's own
+settings in the settings menu). `build.sh` also
 builds `build/headless`, the core's test runner with this game, which runs
 the game without a window from a script with key presses, mouse clicks and
 screenshots.
@@ -141,6 +147,9 @@ screenshots.
 - Nuked-OPL3 (`core/third_party/opl3.c`, `opl3.h`, plays the sound effects in
   AdLib mode and the music): LGPL-2.1-or-later, (c) Nuke.YKT.
 - SDL3 (linked statically in the Windows build): zlib licence.
+- Characters of the settings menu and the DOS text screen (`core/pc/text_fonts.inc`): from the Ultimate Oldschool PC Font Pack
+  by VileR (https://int10h.org/oldschool-pc-fonts/), CC BY-SA 4.0, changed from outlines to bits.
+  See `core/third_party/LICENSE.oldschool-pc-fonts`.
 - 8x8 BIOS font: derived from font8x8 by Daniel Hepper (public domain).
 - Icon: original pixel art made for this project, GPL-3.0-or-later.
 - Blade Warrior is (c) Image Works / Mirrorsoft. No game files are included.

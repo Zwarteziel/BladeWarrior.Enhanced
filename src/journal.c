@@ -20,16 +20,17 @@
 #define DSB(o) (m->mem + (((uint32_t)B.game_ds << 4) + (uint16_t)(o)))
 static unsigned ds16(Machine *m, unsigned o) { const uint8_t *p = DSB(o); return p[0] | (p[1] << 8); }
 
+/* journal_map=on, and its picture is there */
+static int has_map(void) { return B.map_log && B.jr_map; }
+
 static void load_assets(Machine *m) {
     if (B.jr_loaded) return;
     B.jr_loaded = 1;
     B.jr_scroll = bw_pol_block(m, "\\EGA\\SCROLL.POL", 0, 4 + 24000);
     B.jr_font = bw_pol_block(m, "\\FONT.B", 0, 768);
     B.jr_trade = bw_pol_block(m, "\\TRADE.XTX", 0, 1000);
-    if (B.map_log) {   /* journal_map=on */
-        B.jr_map = bw_pol_block(m, "\\EGA\\MAP.POL", 0, 4 + 32000);
-        B.jr_marks = bw_pol_block(m, "\\EGA\\MAP.POL", 1, 4 + 4 * 160);
-    }
+    B.jr_map = bw_pol_block(m, "\\EGA\\MAP.POL", 0, 4 + 32000);
+    B.jr_marks = bw_pol_block(m, "\\EGA\\MAP.POL", 1, 4 + 4 * 160);
     if (B.jr_trade) {   /* its size: first word of the file */
         char host[1200]; int exists = 0;
         B.jr_trade_len = 0;
@@ -90,9 +91,9 @@ void bw_journal_key(int key) {
     case JOURNAL_RIGHT: if (n) B.jr_page[t] = (B.jr_page[t] + 1) % n; break;
     case JOURNAL_SCROLLS: B.jr_tab = 0; break;
     case JOURNAL_HINTS: B.jr_tab = 1; break;
-    case JOURNAL_MAPPED: if (B.jr_map) B.jr_tab = 2; break;
-    case JOURNAL_TAB: B.jr_tab = (B.jr_tab + 1) % (B.jr_map ? 3 : 2); break;
-    case JOURNAL_TAB_BACK: B.jr_tab = (B.jr_tab + (B.jr_map ? 2 : 1)) % (B.jr_map ? 3 : 2); break;
+    case JOURNAL_MAPPED: if (has_map()) B.jr_tab = 2; break;
+    case JOURNAL_TAB: B.jr_tab = (B.jr_tab + 1) % (has_map() ? 3 : 2); break;
+    case JOURNAL_TAB_BACK: B.jr_tab = (B.jr_tab + (has_map() ? 2 : 1)) % (has_map() ? 3 : 2); break;
     }
     if (B.jr_tab < 2 && B.jr_page[B.jr_tab] >= B.jr_count[B.jr_tab]) B.jr_page[B.jr_tab] = 0;
 }
@@ -138,7 +139,7 @@ static int wrap(const char *s, int width, int starts[], int lens[], int max) {
 
 static void tabs(Machine *m, uint32_t *px, int y) {
     static const char *names[3] = {"Scrolls", "Hints", "Mapped"};
-    int n = B.jr_map ? 3 : 2, width = (n - 1) * 24;   /* centred above the parchment */
+    int n = has_map() ? 3 : 2, width = (n - 1) * 24;   /* centred above the parchment */
     for (int i = 0; i < n; i++) width += (int)strlen(names[i]) * 8;
     int x0 = 153 - width / 2;
     for (int i = 0; i < n; i++) {
@@ -232,7 +233,8 @@ static void render_mapped(Machine *m, uint32_t *px) {
 
 int bw_journal_render(Machine *m, uint32_t *px) {
     if (!B.journal) return 0;
-    if (B.jr_tab == 2 && B.jr_map) { render_mapped(m, px); return 1; }
+    if (B.jr_tab == 2 && !has_map()) B.jr_tab = 0;   /* switched off in the settings menu */
+    if (B.jr_tab == 2) { render_mapped(m, px); return 1; }
     const uint8_t *img = B.jr_scroll + 4;
     for (int y = 0; y < 200; y++)
         for (int x = 0; x < 320; x++) {
@@ -254,7 +256,7 @@ int bw_journal_render(Machine *m, uint32_t *px) {
         snprintf(foot, sizeof foot, n > 1 ? "< %d of %d >" : "%d of %d", B.jr_page[t] + 1, n);
         centred(m, px, cx, 162, foot, (int)strlen(foot), WHITE);
     }
-    if (B.jr_map) centred(m, px, cx, 182, "</>: page  S/H/M  J: close", 26, DIM);
+    if (has_map()) centred(m, px, cx, 182, "</>: page  S/H/M  J: close", 26, DIM);
     else centred(m, px, cx, 182, "</>: page  S/H  J: close", 24, DIM);
     return 1;
 }
