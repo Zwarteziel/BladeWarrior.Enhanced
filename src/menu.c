@@ -57,7 +57,7 @@ const MenuItem bw_menu[] = {
 };
 
 /* the colours of "custom" in this game: the night sky of the first path,
- * the parchment of its menus and the green of their leaves; the player can
+ * the parchment of its menus and the green of their leaves. The default; the player can
  * change them in the menu */
 const char bw_menu_custom[] =
     "window=#0b0d0c window_line=#4f9a4a title=#f4f1e4 title_back=#0b0d0c panel=#0b0d0c line=#4f9a4a tab=#8fb78a "

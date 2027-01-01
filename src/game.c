@@ -608,7 +608,7 @@ const GameInfo GAME = {
         "; clicks.\n",
     .pad_layer_help = " By default the ten spell\n; slots (F1 - F10) that you fill in the laboratory.",
     .menu = bw_menu,
-    .menu_theme = "ice",
+    .menu_theme = "custom",
     .menu_custom = bw_menu_custom,
     .menu_actions = bw_menu_actions,
     .menu_changed = menu_changed,

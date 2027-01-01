@@ -42,7 +42,7 @@ _Gameplay_
 - You can now play the game with a modern controller
 
 _Settings menu_
-- Ctrl+M opens a menu in the style of a DOS text screen with nearly all settings, each with a short explanation; the game waits while it is open. With a gamepad: press both sticks in. Its colours are ice blue; amber, green, white or your own colours are there too.
+- Ctrl+M opens a menu in the style of a DOS text screen with nearly all settings, each with a short explanation; the game waits while it is open. With a gamepad: press both sticks in. Its colours are those of the parchment menus of the game, and you can change each of them; ice blue, amber, green and white are there too.
 
 All these changes can be turned on or off in the settings menu (Ctrl+M), in the .ini file or with hotkeys.
 
